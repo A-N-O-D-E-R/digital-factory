@@ -8,6 +8,7 @@ import { api, errorMessage, type Schemas } from "../../api/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
+import { useAdminChange } from "../../api/useAdminChange";
 
 export const Route = createFileRoute("/admin/workers")({ component: Workers });
 
@@ -30,6 +31,7 @@ function Workers() {
   };
   return (
     <section className="flex max-w-4xl flex-col gap-3">
+      <ClaudeToken />
       <form onSubmit={register} className="flex gap-2">
         <Input name="name" required pattern="[a-z0-9][a-z0-9.\-]{0,62}" placeholder="nom-du-worker" aria-label="Nom du worker"
                 />
@@ -70,5 +72,42 @@ function Workers() {
         </TableBody>
       </Table>
     </section>
+  );
+}
+
+/** The agents' Claude credential: an OAuth token (claude setup-token) or a Console API key; never shown back. */
+function ClaudeToken() {
+  const key = ["claude-credential"] as const;
+  const status = useQuery({ queryKey: key, queryFn: () => api.get("claude-credential").json<Schemas["ClaudeCredentialStatus"]>() }).data;
+  const save = useAdminChange(key, (token: string) => api.put("claude-credential", { json: { token } }), "Jeton Claude enregistré");
+  const remove = useAdminChange(key, () => api.delete("claude-credential"), "Jeton Claude supprimé");
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    save.mutate(String(new FormData(form).get("token")), { onSuccess: () => form.reset() });
+  };
+  return (
+    <div className="flex flex-col gap-2 rounded-lg border p-3">
+      <div className="flex items-center gap-2">
+        <span className={`size-2 rounded-full ${status?.configured ? "bg-done" : "bg-waiting"}`} />
+        <span className="font-medium">Jeton Claude des agents</span>
+        <span className="text-muted-foreground">
+          {status?.configured
+            ? `${status.type === "api_key" ? "Clé API" : "Jeton OAuth"} ${status.hint}, par ${status.updatedBy}`
+            : "Non configuré : les runs d'agent échouent"}
+        </span>
+        {status?.configured && (
+          <button onClick={() => confirm("Supprimer le jeton Claude ? Les runs d'agent échoueront.") && remove.mutate()}
+                  className="ml-auto rounded-md border px-2 py-0.5 text-failed hover:bg-accent">Supprimer</button>
+        )}
+      </div>
+      <form onSubmit={submit} className="flex gap-2">
+        <input name="token" type="password" required autoComplete="off" aria-label="Jeton Claude"
+               placeholder="Jeton OAuth (claude setup-token) ou clé API (sk-ant-api…)"
+               className="flex-1 rounded-md border bg-transparent px-2 py-1.5" />
+        <button className="rounded-md border px-3 py-1.5 hover:bg-accent">{status?.configured ? "Remplacer" : "Enregistrer"}</button>
+      </form>
+      <small className="text-muted-foreground">Obtenir un jeton : lancer <code>claude setup-token</code> dans un terminal et coller le jeton affiché.</small>
+    </div>
   );
 }

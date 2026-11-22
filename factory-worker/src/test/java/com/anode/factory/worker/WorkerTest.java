@@ -40,7 +40,7 @@ class WorkerTest {
     static final String AGENT = """
             if ! grep -q '"title":"leave"' /job/job.json; then echo fixed > fix.txt; fi && \
             echo 'aws = AKIAABCDEFGHIJKLMNOP' > config.txt && \
-            printf '{"output":{"summary":"s","commitMessage":"fix: it"},"costUsd":0.42,"usage":{"model":"claude-opus-5-5","inputTokens":900,"outputTokens":40}}' > /out/result.json""";
+            printf '{"output":{"summary":"'"$CLAUDE_CODE_OAUTH_TOKEN"'","commitMessage":"fix: it"},"costUsd":0.42,"usage":{"model":"claude-opus-5-5","inputTokens":900,"outputTokens":40}}' > /out/result.json""";
 
     @TempDir Path tmp;
     final JsonMapper json = JsonMapper.builder().build();
@@ -103,6 +103,14 @@ class WorkerTest {
             }
             exchange.close();
         });
+        server.createContext("/internal/claude-credential", exchange -> {
+            byte[] response = "{\"variable\":\"CLAUDE_CODE_OAUTH_TOKEN\",\"value\":\"oat\"}"
+                    .getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, response.length);
+            exchange.getResponseBody().write(response);
+            exchange.close();
+        });
         server.createContext("/internal/workers/heartbeat", exchange -> {
             heartbeats.add(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
             byte[] response = "{\"draining\":true}".getBytes(StandardCharsets.UTF_8);
@@ -113,7 +121,7 @@ class WorkerTest {
         });
         server.start();
         WorkerProperties properties = new WorkerProperties("http://localhost:" + server.getAddress().getPort(), "t",
-                1, tmp.resolve("work"), Duration.ofMillis(100), Duration.ofSeconds(1), "none", null, null, "factory-worker:test",
+                1, tmp.resolve("work"), Duration.ofMillis(100), Duration.ofSeconds(1), "none", null, "factory-worker:test",
                 List.of("sh", "-c", AGENT), Duration.ofMinutes(2), 1.0, 256, "docker");
         ControlPlane controlPlane = HttpServiceProxyFactory.builderFor(RestClientAdapter.create(
                         RestClient.builder().baseUrl(properties.controlPlaneUrl())
@@ -165,6 +173,7 @@ class WorkerTest {
         dispatcher.run(job("AGENT", "implementer", "true", Map.of()));
         assertThat(received).containsKey("bundle");
         JsonNode completion = json.readTree(received.get("complete"));
+        assertThat(completion.get("output").get("summary").asString()).as("the token set by an admin").isEqualTo("oat");
         assertThat(completion.get("costUsd").decimalValue()).isEqualByComparingTo("0.42");
         assertThat(completion.get("usage")).isEqualTo(json.readTree(
                 "{\"model\":\"claude-opus-5-5\",\"inputTokens\":900,\"outputTokens\":40}"));

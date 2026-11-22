@@ -30,6 +30,14 @@ public interface ControlPlane {
         }
     }
 
+    /** The Claude credential for agent sandboxes: the environment variable to set, and its value. */
+    record ClaudeCredential(String variable, String value) {
+        @Override
+        public String toString() {
+            return "ClaudeCredential[" + variable + "]";
+        }
+    }
+
     /** What an agent run used; null for runs calling no model. */
     record Usage(String model, long inputTokens, long outputTokens) {}
 
@@ -53,6 +61,10 @@ public interface ControlPlane {
 
     @PostExchange("/runs/{runId}/credential")
     GitCredential credential(@PathVariable UUID runId);
+
+    /** No body when no admin set one. */
+    @PostExchange("/claude-credential")
+    ResponseEntity<ClaudeCredential> claudeCredential();
 
     /** No body until a code-writing run of the work order succeeded. */
     @GetExchange("/runs/{runId}/bundle")

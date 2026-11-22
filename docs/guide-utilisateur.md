@@ -65,7 +65,6 @@ Variables principales (fichier `.env` à côté de `compose.yaml`) :
 | `FACTORY_OIDC_ENABLED` / `FACTORY_MOCK_LOGIN` | Connexion OIDC réelle, ou connexion simulée pour un essai. |
 | `FACTORY_ADMIN_GROUPS`, `FACTORY_DEVELOPER_GROUPS`, `FACTORY_VIEWER_GROUPS` | Groupes OIDC donnant chaque rôle (défauts `factory-admins`, `factory-developers`, `factory-viewers`). |
 | `FACTORY_WORKER_TOKEN` | Jeton du worker, obtenu dans *Administration › Workers* (voir [11.2](#112-workers)). |
-| `ANTHROPIC_API_KEY` | Clé utilisée par les agents dans les sandbox. |
 | `FACTORY_WORKER_SLOTS` | Nombre de runs simultanés par worker (défaut 2). |
 
 Forges et sources de tickets se configurent dans `factory.env` avec les variables des starters
@@ -76,7 +75,8 @@ Ordre de mise en route conseillé :
 
 1. Démarrer l'usine, se connecter en administrateur.
 2. Vérifier les intégrations ([11.1](#111-intégrations)).
-3. Enregistrer un worker, copier son jeton dans `FACTORY_WORKER_TOKEN`, redémarrer le worker ([11.2](#112-workers)).
+3. Enregistrer un worker, copier son jeton dans `FACTORY_WORKER_TOKEN`, redémarrer le worker, puis saisir le
+   jeton Claude des agents ([11.2](#112-workers)).
 4. Enregistrer les dépôts ([11.4](#114-dépôts)).
 5. Fixer les budgets ([11.5](#115-usine--pause-et-budgets)).
 6. Créer un premier work order ([5](#5-créer-un-work-order)) ou une règle d'import de tickets ([11.8](#118-tickets--import-et-règles)).
@@ -377,6 +377,9 @@ Les hôtes qui exécutent les runs dans des sandbox.
 - **Vider** : le worker ne reçoit plus de travail mais finit le sien (pour le mettre à jour sans tuer de run) ;
   **Reprendre** annule la vidange.
 - **Révoquer** : son jeton cesse de fonctionner.
+- **Jeton Claude des agents** : jeton OAuth (`claude setup-token`, abonnement Claude) ou clé API Console
+  (`sk-ant-api…`). Jamais réaffiché (seuls son type et ses premiers caractères) ; les workers le reçoivent
+  à chaque run d'agent. Sans lui, les runs d'agent échouent.
 
 ### 11.3 Autonomie
 

@@ -102,9 +102,11 @@ class RunExecutor {
         JsonNode settings = job.input().path("settings");
         Map<String, String> env = new LinkedHashMap<>();
         env.put("CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "1"); // nothing but the API through the egress proxy
-        if (properties.anthropicApiKey() != null) {
-            env.put("ANTHROPIC_API_KEY", properties.anthropicApiKey());
+        ControlPlane.ClaudeCredential credential = controlPlane.claudeCredential().getBody();
+        if (credential == null) {
+            return Outcome.failed("No Claude token: an admin sets it in Admin > Claude", null);
         }
+        env.put(credential.variable(), credential.value());
         Sandbox.Exit exit = sandbox.run(new Sandbox.Spec(image(job), properties.agentCommand(), env, List.of(
                 new Sandbox.Mount(workspace.tree(), "/workspace", true),
                 new Sandbox.Mount(workspace.gitDir(), "/repo.git", false),

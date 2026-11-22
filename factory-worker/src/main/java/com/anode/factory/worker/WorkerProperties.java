@@ -22,8 +22,6 @@ public record WorkerProperties(
         String network,
         /* given to sandboxes as HTTP(S)_PROXY when set */
         String egressProxy,
-        /* given to agent sandboxes only */
-        String anthropicApiKey,
         /* what the worker runs as (its image tag), shown in the worker registry */
         String image,
         /* the command of agent sandboxes; empty: the image's own (the runner) */

@@ -521,3 +521,15 @@ databaseChangeLog:
             tableName: workers
             columns:
               - column: { name: image, type: varchar(255) }
+  - changeSet:
+      id: 026-claude-credential
+      author: digital-factory
+      comment: The Claude credential the agents use (OAuth token from claude setup-token, or a Console API key), set from the admin page
+      changes:
+        - createTable:
+            tableName: claude_credential
+            columns:
+              - column: { name: id, type: smallint, constraints: { primaryKey: true } }
+              - column: { name: token, type: text, constraints: { nullable: false } }
+              - column: { name: updated_by, type: varchar(255), constraints: { nullable: false } }
+              - column: { name: updated_at, type: timestamptz, constraints: { nullable: false } }
