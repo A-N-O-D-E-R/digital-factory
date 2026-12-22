@@ -635,3 +635,17 @@ databaseChangeLog:
               insert into claude_billing (id, mode, updated_by, updated_at)
               select 1, case when exists (select 1 from claude_credentials where kind = 'oauth_token') then 'SUBSCRIPTION'
                              else 'PAY_PER_USE' end, 'factory', now()
+  - changeSet:
+      id: 031-notifications
+      author: digital-factory
+      comment: How far the notifications went through the timeline (a transaction horizon, as the live streams)
+      changes:
+        - createTable:
+            tableName: notification_state
+            columns:
+              - column: { name: id, type: smallint, constraints: { primaryKey: true } }
+              - column: { name: horizon, type: varchar(32) }
+        - insert:
+            tableName: notification_state
+            columns:
+              - column: { name: id, valueNumeric: 1 }

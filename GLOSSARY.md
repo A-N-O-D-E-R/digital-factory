@@ -31,5 +31,6 @@
 | Fleet / Fleet provider | Ensemble de workers dimensionné par l'usine, via un provider (`docker`, `static` ; une autre infrastructure implémente `FleetProvider`). Chaque instance lancée a son propre worker enregistré. |
 | Retire | Retirer un worker d'une flotte : drainé, puis son instance arrêtée une fois inactif (et son jeton révoqué). |
 | Billing mode | Identifiant Claude utilisé par les agents : abonnement (jeton OAuth) ou paiement à l'usage (clé API). Quota de l'abonnement épuisé : bascule sur la clé API jusqu'à sa remise à zéro, ou runs d'agent retenus faute de clé. |
+| Notification / Channel | Ce qu'un humain doit savoir ou faire (gate en attente, work order bloqué, quota épuisé…), envoyé aux canaux configurés via un `Notifier` (log, webhook, Teams, Slack). |
 | Eval run / Fixture | Lot de work orders sur des dépôts fixtures, passé par le vrai pipeline et jugé par des tests cachés. |
 | Candidate | Jeu de paramètres évalué contre les paramètres courants avant d'être promu. |

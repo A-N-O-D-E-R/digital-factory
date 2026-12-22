@@ -18,6 +18,15 @@ logging:
   level:
     root: WARN
 factory:
+  notifications:
+    interval: 200ms
+    ui-url: https://factory.test/
+    channels:
+      recorder:
+        type: recording
+      gates-only:
+        type: recording
+        kinds: [GATE]
   claude:
     quota-probe: false
   fleet:

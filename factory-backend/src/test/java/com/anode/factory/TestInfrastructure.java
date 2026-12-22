@@ -28,6 +28,11 @@ public class TestInfrastructure {
     }
 
     @Bean
+    com.anode.factory.notification.RecordingNotifier recordingNotifier() {
+        return new com.anode.factory.notification.RecordingNotifier();
+    }
+
+    @Bean
     FakeTicketSource fakeTicketSource() {
         return new FakeTicketSource();
     }

@@ -86,3 +86,17 @@ management:
 #      hosts:
 #        provider: static
 #        options: { workers: "worker-1, worker-2" }
+
+# Notifications (optional): notifiers "log", "webhook", "teams", "slack" built in; another one implements Notifier.
+#factory:
+#  notifications:
+#    ui-url: https://factory.example.org        # links in the notifications (default: FACTORY_PUBLIC_URL)
+#    channels:
+#      team:
+#        type: teams
+#        url: https://example.webhook.office.com/...
+#        kinds: [GATE, BLOCKED, FAILED, QUOTA, TOKEN_EXPIRY, INTAKE]   # all when omitted
+#      audit:
+#        type: webhook
+#        url: https://hooks.example.org/factory
+#        headers: { Authorization: "Bearer ..." }
