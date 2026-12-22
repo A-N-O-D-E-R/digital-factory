@@ -11,4 +11,8 @@ interface WorkerRepository extends JpaRepository<Worker, UUID> {
     boolean existsByName(String name);
 
     List<Worker> findAllByOrderByName();
+
+    java.util.Optional<Worker> findByName(String name);
+
+    List<Worker> findByFleetAndTerminatedAtIsNull(String fleet);
 }

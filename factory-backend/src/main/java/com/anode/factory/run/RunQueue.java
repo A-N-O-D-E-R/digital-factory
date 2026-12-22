@@ -166,6 +166,16 @@ public class RunQueue {
         return ownedRunning(runId, workerId);
     }
 
+    /** Runs waiting for a worker: what the fleets size themselves on (none while the factory is paused). */
+    public long demand() {
+        return budgets.paused() ? 0 : runs.countByStatus(RunStatus.QUEUED);
+    }
+
+    /** Runs {@code workerId} is executing now. */
+    public long runningOn(UUID workerId) {
+        return runs.countByWorkerIdAndStatus(workerId, RunStatus.RUNNING);
+    }
+
     /** The latest attempt of each run of a step visit. */
     public List<Run> runsOf(UUID workOrderId, String stepId, int visit) {
         return runs.findByWorkOrderIdAndStepIdAndVisitOrderByCreatedAt(workOrderId, stepId, visit);

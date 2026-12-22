@@ -68,3 +68,21 @@ management:
     web:
       exposure:
         include: health,info
+
+# Worker fleets (optional): providers "docker" and "static" built in; another infrastructure implements FleetProvider.
+#factory:
+#  fleet:
+#    control-plane-url: http://factory:8080   # what started workers call (default: FACTORY_PUBLIC_URL)
+#    fleets:
+#      local:
+#        provider: docker
+#        min: 0
+#        max: 4
+#        autoscale: true
+#        runs-per-instance: 2                 # the workers' slots
+#        options: { image: factory-worker, network: factory-sandboxes }
+#        env: { FACTORY_WORKER_SLOTS: "2", FACTORY_WORKER_NETWORK: factory-sandboxes, FACTORY_WORKER_EGRESSPROXY: "http://factory-egress:3128", FACTORY_WORKER_WORKDIR: /var/lib/factory-worker }
+#        binds: [ "/var/run/docker.sock:/var/run/docker.sock", "/var/lib/factory-worker:/var/lib/factory-worker" ]
+#      hosts:
+#        provider: static
+#        options: { workers: "worker-1, worker-2" }

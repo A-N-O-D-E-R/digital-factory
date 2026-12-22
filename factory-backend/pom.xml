@@ -105,6 +105,16 @@
             <artifactId>notion-sdk-jvm-httpclient</artifactId>
         </dependency>
 
+        <!-- Worker fleets: the Docker provider starts worker containers -->
+        <dependency>
+            <groupId>com.github.docker-java</groupId>
+            <artifactId>docker-java-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.github.docker-java</groupId>
+            <artifactId>docker-java-transport-zerodep</artifactId>
+        </dependency>
+
         <!-- Contracts -->
         <dependency>
             <groupId>com.networknt</groupId>

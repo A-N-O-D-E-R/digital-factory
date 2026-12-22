@@ -28,6 +28,10 @@ interface RunRepository extends JpaRepository<Run, UUID> {
             nativeQuery = true)
     BigDecimal spentSince(Instant since);
 
+    long countByStatus(RunStatus status);
+
+    long countByWorkerIdAndStatus(UUID workerId, RunStatus status);
+
     Optional<Run> findFirstByWorkOrderIdAndStatusOrderByCreatedAt(UUID workOrderId, RunStatus status);
 
     @Query(value = "select * from runs where status = 'RUNNING' and lease_until < :now for update skip locked",

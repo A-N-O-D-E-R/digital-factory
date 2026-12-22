@@ -20,6 +20,8 @@ interface WorkOrderRepository extends JpaRepository<WorkOrder, UUID> {
 
     List<WorkOrder> findByStatus(WorkOrderStatus status);
 
+    long countByStatusIn(java.util.Collection<WorkOrderStatus> statuses);
+
     /** How many of {@code ids} stopped (blocked or failed) since {@code since}. */
     @Query("select count(w) from WorkOrder w where w.id in :ids and w.status in :statuses and w.updatedAt > :since")
     long countStopped(java.util.Collection<UUID> ids, java.util.Collection<WorkOrderStatus> statuses, Instant since);

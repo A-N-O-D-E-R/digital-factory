@@ -23,6 +23,11 @@ public class TestInfrastructure {
     }
 
     @Bean
+    com.anode.factory.fleet.FakeFleetProvider fakeFleetProvider() {
+        return new com.anode.factory.fleet.FakeFleetProvider();
+    }
+
+    @Bean
     FakeTicketSource fakeTicketSource() {
         return new FakeTicketSource();
     }

@@ -64,6 +64,45 @@ public class WorkerRegistry {
         return new Registration(worker, token);
     }
 
+    /** A worker a fleet started on {@code instanceId}. */
+    @Transactional
+    public Worker launched(UUID id, String fleet, String instanceId) {
+        Worker worker = find(id);
+        worker.launched(fleet, instanceId);
+        return worker;
+    }
+
+    /** Retired: drained now, its instance stopped once it is idle; false undoes it. */
+    @Transactional
+    public Worker retire(UUID id, boolean retiring) {
+        Worker worker = find(id);
+        worker.retire(retiring);
+        return worker;
+    }
+
+    /** Its instance is stopped: its token stops working. */
+    @Transactional
+    public void terminated(UUID id) {
+        find(id).terminated(clock.instant());
+    }
+
+    /** The workers {@code fleet} started that are not stopped yet. */
+    public List<Worker> ofFleet(String fleet) {
+        return workers.findByFleetAndTerminatedAtIsNull(fleet);
+    }
+
+    public java.util.Optional<Worker> named(String name) {
+        return workers.findByName(name);
+    }
+
+    public java.util.Optional<Worker> get(UUID id) {
+        return workers.findById(id);
+    }
+
+    private Worker find(UUID id) {
+        return workers.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    }
+
     @Transactional
     public void revoke(UUID id) {
         workers.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND)).revoke();

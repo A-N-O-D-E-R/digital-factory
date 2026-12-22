@@ -275,6 +275,11 @@ public class WorkOrderService {
         workOrder.takeOver("taken over by " + by, clock.instant());
     }
 
+    /** Work orders the factory still moves on: what may yet need a worker (a PR comment, a red pipeline...). */
+    public long inProgress() {
+        return workOrders.countByStatusIn(List.of(WorkOrderStatus.RUNNING, WorkOrderStatus.WAITING_FOR_HUMAN));
+    }
+
     public List<WorkOrder> takenOver() {
         return workOrders.findByStatus(WorkOrderStatus.HUMAN_TAKEOVER);
     }

@@ -42,6 +42,19 @@ public class Worker {
     @Column(nullable = false)
     private boolean draining;
 
+    /** The fleet that started it, and its instance there; null for a worker registered by hand. */
+    private String fleet;
+
+    @Column(name = "instance_id")
+    private String instanceId;
+
+    /** Retired: draining until idle, then its instance is stopped (and its token revoked). */
+    @Column(nullable = false)
+    private boolean retiring;
+
+    @Column(name = "terminated_at")
+    private Instant terminatedAt;
+
     protected Worker() {}
 
     Worker(String name, String createdBy, Instant now) {
@@ -56,6 +69,38 @@ public class Worker {
         this.active = false;
     }
 
+    void launched(String fleet, String instanceId) {
+        this.fleet = fleet;
+        this.instanceId = instanceId;
+    }
+
+    void retire(boolean retiring) {
+        this.retiring = retiring;
+        this.draining = retiring;
+    }
+
+    void terminated(Instant now) {
+        this.terminatedAt = now;
+        this.active = false;
+        this.draining = true;
+    }
+
+    public String fleet() {
+        return fleet;
+    }
+
+    public String instanceId() {
+        return instanceId;
+    }
+
+    public boolean retiring() {
+        return retiring;
+    }
+
+    public Instant terminatedAt() {
+        return terminatedAt;
+    }
+
     void heartbeat(String version, String image, int slots, int busy, Instant now) {
         this.version = version;
         this.image = image;
@@ -66,6 +111,9 @@ public class Worker {
 
     void drain(boolean draining) {
         this.draining = draining;
+        if (!draining) {
+            this.retiring = false;
+        }
     }
 
     public String version() {

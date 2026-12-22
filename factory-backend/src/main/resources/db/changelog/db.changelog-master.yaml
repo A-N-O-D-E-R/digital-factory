@@ -589,3 +589,15 @@ databaseChangeLog:
               - column: { name: epics, type: jsonb, defaultValue: '[]', constraints: { nullable: false } }
               - column: { name: current_epic, type: varchar(255) }
               - column: { name: handover_statuses, type: jsonb, defaultValue: '[]', constraints: { nullable: false } }
+  - changeSet:
+      id: 029-worker-fleets
+      author: digital-factory
+      comment: Workers started by a fleet provider (its instance), retired (drained, then stopped once idle)
+      changes:
+        - addColumn:
+            tableName: workers
+            columns:
+              - column: { name: fleet, type: varchar(63) }
+              - column: { name: instance_id, type: varchar(255) }
+              - column: { name: retiring, type: boolean, defaultValueBoolean: false, constraints: { nullable: false } }
+              - column: { name: terminated_at, type: timestamptz }

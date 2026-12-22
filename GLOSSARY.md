@@ -28,5 +28,7 @@
 | Budget | Plafond de dépense en USD (par work order, par jour) ; l'atteindre met en pause. |
 | Run | Une exécution d'un agent pour un stage d'un work order. |
 | Worker / Drain | Hôte qui exécute les runs / ne plus lui donner de travail en laissant finir le sien. |
+| Fleet / Fleet provider | Ensemble de workers dimensionné par l'usine, via un provider (`docker`, `static` ; une autre infrastructure implémente `FleetProvider`). Chaque instance lancée a son propre worker enregistré. |
+| Retire | Retirer un worker d'une flotte : drainé, puis son instance arrêtée une fois inactif (et son jeton révoqué). |
 | Eval run / Fixture | Lot de work orders sur des dépôts fixtures, passé par le vrai pipeline et jugé par des tests cachés. |
 | Candidate | Jeu de paramètres évalué contre les paramètres courants avant d'être promu. |
