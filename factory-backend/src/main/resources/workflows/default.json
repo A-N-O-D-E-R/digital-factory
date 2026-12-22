@@ -23,6 +23,7 @@
       "when": { "fact": "risk", "equals": "HIGH" },
       "next": [
         { "when": { "fact": "approval", "equals": "REJECTED" }, "to": "@cancelled" },
+        { "when": { "fact": "approval", "equals": "REVISION" }, "to": "analyze", "maxVisits": 3 },
         { "to": "specify" }
       ]
     },

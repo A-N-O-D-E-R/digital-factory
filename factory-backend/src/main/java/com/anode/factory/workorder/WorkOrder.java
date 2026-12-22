@@ -90,6 +90,10 @@ public class WorkOrder {
     @Column(name = "judge_command")
     private String judgeCommand;
 
+    /** The work order this one retries, if it is a retry. */
+    @Column(name = "retry_of")
+    private UUID retryOf;
+
     @Column(name = "created_by", nullable = false)
     private String createdBy;
 
@@ -121,6 +125,16 @@ public class WorkOrder {
         this(repository, title, description, workflowName, workflowVersion, settings, createdBy, now);
         this.evalRunId = evalRunId;
         this.judgeCommand = judgeCommand;
+    }
+
+    /** Known before the first step: a retry is told about the attempt it retries. */
+    void retrying(UUID of, Map<String, Object> knownFacts) {
+        this.retryOf = of;
+        facts.putAll(knownFacts);
+    }
+
+    public UUID retryOf() {
+        return retryOf;
     }
 
     /** Enters {@code step}: a new visit of it begins. */

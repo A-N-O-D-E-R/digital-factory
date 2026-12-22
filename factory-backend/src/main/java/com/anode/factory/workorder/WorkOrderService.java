@@ -1,12 +1,17 @@
 package com.anode.factory.workorder;
 
 import com.anode.factory.repository.Repositories;
+import com.anode.factory.run.Budgets;
 import com.anode.factory.run.RunQueue;
 import com.anode.factory.settings.Settings;
 import com.anode.factory.workflow.WorkflowCatalog;
 import java.time.Clock;
+import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.EnumSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -21,11 +26,19 @@ import tools.jackson.databind.json.JsonMapper;
 @Service
 public class WorkOrderService {
 
+    /** A work order retried as another one (published in the transaction creating the retry). */
+    public record Retried(UUID from, UUID to) {}
+
+    /** What can be retried: the work ended without its PR being merged. */
+    private static final EnumSet<WorkOrderStatus> RETRYABLE = EnumSet.of(WorkOrderStatus.FAILED,
+            WorkOrderStatus.BLOCKED, WorkOrderStatus.CANCELLED, WorkOrderStatus.CLOSED);
+
     private final WorkOrderRepository workOrders;
     private final ApprovalRepository approvals;
     private final WorkflowCatalog catalog;
     private final WorkOrderExecution execution;
     private final RunQueue runs;
+    private final Budgets budgets;
     private final Repositories repositories;
     private final Settings settings;
     private final JsonMapper json;
@@ -33,7 +46,7 @@ public class WorkOrderService {
     private final Clock clock;
 
     WorkOrderService(WorkOrderRepository workOrders, ApprovalRepository approvals, WorkflowCatalog catalog,
-                     WorkOrderExecution execution, RunQueue runs, Repositories repositories, Settings settings,
+                     WorkOrderExecution execution, RunQueue runs, Budgets budgets, Repositories repositories, Settings settings,
                      JsonMapper json, ApplicationEventPublisher events, Clock clock) {
         this.settings = settings;
         this.json = json;
@@ -42,6 +55,7 @@ public class WorkOrderService {
         this.catalog = catalog;
         this.execution = execution;
         this.runs = runs;
+        this.budgets = budgets;
         this.repositories = repositories;
         this.events = events;
         this.clock = clock;
@@ -138,8 +152,11 @@ public class WorkOrderService {
 
     @Transactional
     public void decide(UUID workOrderId, UUID approvalId, Approval.Decision decision, String comment, String by) {
-        if (decision == Approval.Decision.PENDING) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Decide APPROVED or REJECTED");
+        if (decision == null || decision == Approval.Decision.PENDING) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Decide APPROVED, REJECTED or REVISION");
+        }
+        if (decision == Approval.Decision.REVISION && (comment == null || comment.isBlank())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A revision says what to change (the comment)");
         }
         if (workOrders.lock(workOrderId).isEmpty()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
@@ -175,6 +192,71 @@ public class WorkOrderService {
         execution.start(workOrder);
     }
 
+    /**
+     * A new work order doing the same work again (same repository, title, description, latest version of
+     * its workflow), told why the earlier one ended and what {@code context} the person adds. The earlier
+     * one stays as it was, for the record.
+     */
+    @Transactional
+    public WorkOrder retry(UUID workOrderId, String context, String by) {
+        WorkOrder source = get(workOrderId);
+        if (!RETRYABLE.contains(source.status())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Only a failed, blocked, cancelled or closed work order"
+                    + " is retried; it is " + source.status());
+        }
+        if (source.eval()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Eval work orders are not retried: run the eval again");
+        }
+        if (context != null && context.length() > 20_000) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The context is 20000 characters at most");
+        }
+        Map<String, Object> known = new LinkedHashMap<>();
+        known.put("retry.of", source.id().toString());
+        known.put("retry.previous", source.status() + (source.outcomeReason() == null ? "" : ": " + source.outcomeReason()));
+        if (context != null && !context.isBlank()) {
+            known.put("retry.context", context.strip() + "\n(by " + by + ")");
+        }
+        WorkOrder retry = create(source.repository(), source.title(), source.description(), source.workflowName(), by,
+                w -> w.retrying(source.id(), known));
+        events.publishEvent(new Retried(source.id(), retry.id()));
+        return retry;
+    }
+
+    /** Holds the work order where it is: queued runs wait, no step moves on; running runs finish. */
+    @Transactional
+    public void pause(UUID workOrderId, String by) {
+        WorkOrder workOrder = workOrders.lock(workOrderId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if (workOrder.status().terminal()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Work order is " + workOrder.status());
+        }
+        if (!budgets.hold(workOrderId, by)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Work order already paused");
+        }
+    }
+
+    @Transactional
+    public void resume(UUID workOrderId, String by) {
+        if (workOrders.lock(workOrderId).isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        if (!budgets.release(workOrderId)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Work order is not paused");
+        }
+        events.publishEvent(new WorkOrderExecution.Resume(workOrderId));
+    }
+
+    /** Gives the work order more than the factory's per-work-order cap; its held runs go on. */
+    @Transactional
+    public Budgets.Raised raiseBudget(UUID workOrderId, BigDecimal usd, String by) {
+        WorkOrder workOrder = workOrders.lock(workOrderId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if (workOrder.status().terminal()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Work order is " + workOrder.status());
+        }
+        Budgets.Raised raised = budgets.raise(workOrderId, usd, by);
+        events.publishEvent(new WorkOrderExecution.Resume(workOrderId));
+        return raised;
+    }
+
     @Transactional
     public void cancel(UUID workOrderId, String by) {
         WorkOrder workOrder = workOrders.lock(workOrderId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
@@ -182,6 +264,7 @@ public class WorkOrderService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Work order is " + workOrder.status());
         }
         runs.cancelAll(workOrderId);
+        budgets.release(workOrderId);
         workOrder.finish(com.anode.factory.workflow.WorkflowDefinition.Outcome.CANCELLED, "cancelled by " + by,
                 clock.instant());
     }

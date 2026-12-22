@@ -86,6 +86,10 @@ public class RunQueue {
 
     /** Why the next queued run of a work order is held back (budget, pause), if it is. */
     public Optional<String> pauseReason(UUID workOrderId) {
+        Optional<Budgets.Hold> hold = budgets.hold(workOrderId);
+        if (hold.isPresent()) {
+            return Optional.of("work order paused by " + hold.get().by());
+        }
         return runs.findFirstByWorkOrderIdAndStatusOrderByCreatedAt(workOrderId, RunStatus.QUEUED)
                 .flatMap(run -> budgets.refusal(workOrderId, reservation(run)));
     }

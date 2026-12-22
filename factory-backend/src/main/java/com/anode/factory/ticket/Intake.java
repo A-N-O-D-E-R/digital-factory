@@ -77,6 +77,26 @@ public class Intake {
         return create(source.read(ref), target, workflow, null, by, existing);
     }
 
+    /** Imports the ticket a work order was made from again, as a new work order on the same repository. */
+    @Transactional
+    public ImportedTicket reimport(UUID workOrderId, String by) {
+        ImportedTicket ticket = imported.findFirstByWorkOrderId(workOrderId).orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "Work order " + workOrderId + " has no ticket"));
+        WorkOrder workOrder = workOrders.get(workOrderId);
+        return importTicket(ticket.ticket(), workOrder.repository(), workOrder.workflowName(), true, by);
+    }
+
+    /** A retried work order's ticket follows the retry: progress is reported from it from now on. */
+    @org.springframework.modulith.events.ApplicationModuleListener
+    void on(WorkOrderService.Retried retried) {
+        imported.findFirstByWorkOrderId(retried.from()).ifPresent(ticket -> {
+            ImportedTicket locked = imported.lock(ticket.ticket()).orElseThrow();
+            if (locked.workOrderId().equals(retried.from())) {
+                locked.reimported(retried.to(), clock.instant());
+            }
+        });
+    }
+
     public List<ImportedTicket> imported() {
         return imported.findAllByOrderByImportedAtDesc();
     }

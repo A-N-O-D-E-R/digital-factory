@@ -5,6 +5,7 @@ import com.anode.factory.prompt.AgentRoles;
 import com.anode.factory.prompt.PromptVersion;
 import com.anode.factory.repository.CodeRepository;
 import com.anode.factory.repository.Repositories;
+import com.anode.factory.run.Budgets;
 import com.anode.factory.run.Run;
 import com.anode.factory.run.RunKind;
 import com.anode.factory.run.RunQueue;
@@ -51,6 +52,7 @@ class FactoryStep implements ContextualTask {
 
     static final String JUDGE = "judge";
 
+    private final Budgets budgets;
     private final CurrentWorkOrder current;
     private final WorkflowCatalog catalog;
     private final RunQueue runs;
@@ -62,10 +64,11 @@ class FactoryStep implements ContextualTask {
     private final JsonMapper json;
     private final Clock clock;
 
-    FactoryStep(CurrentWorkOrder current, WorkflowCatalog catalog, RunQueue runs, Repositories repositories,
+    FactoryStep(Budgets budgets, CurrentWorkOrder current, WorkflowCatalog catalog, RunQueue runs, Repositories repositories,
                 ApprovalRepository approvals, AutonomyPolicies autonomy, AgentRoles roles, List<FactoryAction> actions,
                 JsonMapper json, Clock clock) {
         this.roles = roles;
+        this.budgets = budgets;
         this.current = current;
         this.catalog = catalog;
         this.runs = runs;
@@ -82,6 +85,9 @@ class FactoryStep implements ContextualTask {
         WorkOrder workOrder = current.of(context);
         if (workOrder.status().terminal()) {
             return StepResult.WAIT.response(); // ended by a step (e.g. a failed run): never moves again
+        }
+        if (budgets.hold(workOrder.id()).isPresent()) {
+            return StepResult.WAIT.response(); // paused: nothing moves on until resumed (which wakes it)
         }
         String stepId = WorkflowCompiler.stepId(context.getStepName());
         Step step = catalog.definition(workOrder.workflowName(), workOrder.workflowVersion()).steps().stream()
@@ -195,7 +201,11 @@ class FactoryStep implements ContextualTask {
         if (approval.get().decision() == Approval.Decision.PENDING) {
             return StepResult.WAIT;
         }
-        workOrder.learn(Map.of("approval", approval.get().decision().name()), clock.instant());
+        Map<String, Object> decided = new java.util.HashMap<>(Map.of("approval", approval.get().decision().name()));
+        if (approval.get().decision() == Approval.Decision.REVISION) {
+            decided.put("revision.instructions", approval.get().comment() + "\n(by " + approval.get().decidedBy() + ")");
+        }
+        workOrder.learn(decided, clock.instant());
         workOrder.resumeRunning(clock.instant());
         return StepResult.PROCEED;
     }

@@ -68,6 +68,14 @@ class IntakeController {
                 Boolean.TRUE.equals(request.reimport()), user.getName()));
     }
 
+    /** The work order's ticket, read again and imported as a new work order. */
+    @PostMapping("/work-orders/{id}/reimport")
+    @PreAuthorize("hasAnyRole('ADMIN','DEVELOPER')")
+    @ResponseStatus(HttpStatus.CREATED)
+    ImportedView reimport(@PathVariable UUID id, Authentication user) {
+        return ImportedView.of(intake.reimport(id, user.getName()));
+    }
+
     @GetMapping("/tickets")
     @PreAuthorize("hasAnyRole('ADMIN','DEVELOPER','VIEWER')")
     List<ImportedView> imported() {

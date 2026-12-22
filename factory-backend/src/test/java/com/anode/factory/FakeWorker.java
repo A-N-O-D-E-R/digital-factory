@@ -48,6 +48,22 @@ public final class FakeWorker {
                 job.get("input"));
     }
 
+    /** Claims the next job once there is one (runs queued after a commit, asynchronously). */
+    public Job claimSoon() {
+        Job[] job = new Job[1];
+        org.awaitility.Awaitility.await().atMost(java.time.Duration.ofSeconds(10)).until(() -> {
+            MvcTestResult result = mvc.post().uri("/internal/runs/claim").header("Authorization", bearer()).exchange();
+            if (result.getResponse().getStatus() != 200) {
+                return false;
+            }
+            JsonNode claimed = json.readTree(result.getResponse().getContentAsByteArray());
+            job[0] = new Job(claimed.get("runId").asString(), claimed.get("task").asString(),
+                    claimed.get("attempt").asInt(), claimed.get("input"));
+            return true;
+        });
+        return job[0];
+    }
+
     public boolean hasNothingToClaim() {
         return mvc.post().uri("/internal/runs/claim").header("Authorization", bearer()).exchange()
                 .getResponse().getStatus() == 204;

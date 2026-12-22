@@ -40,13 +40,13 @@ class WorkOrderController {
 
     record WorkOrderView(UUID id, String repository, String title, String description, String workflow,
                          int workflowVersion, WorkOrderStatus status, String currentStep, int currentVisit,
-                         String outcomeReason, String pauseReason, Map<String, Object> facts, String createdBy,
-                         Instant createdAt, Instant updatedAt) {
+                         String outcomeReason, String pauseReason, Map<String, Object> facts, UUID retryOf,
+                         String createdBy, Instant createdAt, Instant updatedAt) {
         static WorkOrderView of(WorkOrder w, Optional<String> pauseReason) {
             return new WorkOrderView(w.id(), w.repository(), w.title(), w.description(), w.workflowName(),
                     w.workflowVersion(), pauseReason.isPresent() ? WorkOrderStatus.PAUSED : w.status(),
                     w.currentStep(), w.currentVisit(), w.outcomeReason(), pauseReason.orElse(null), w.facts(),
-                    w.createdBy(), w.createdAt(), w.updatedAt());
+                    w.retryOf(), w.createdBy(), w.createdAt(), w.updatedAt());
         }
     }
 
@@ -68,17 +68,25 @@ class WorkOrderController {
         }
     }
 
-    record Detail(WorkOrderView workOrder, BigDecimal costUsd, List<RunView> runs, List<ApprovalView> approvals) {}
+    /** {@code budgetUsd}: what it may spend (its raised budget or the factory's cap; null: no cap). */
+    record Detail(WorkOrderView workOrder, BigDecimal costUsd, BigDecimal budgetUsd, boolean budgetRaised,
+                  List<RunView> runs, List<ApprovalView> approvals) {}
+
+    record RetryRequest(@Size(max = 20_000) String context) {}
+
+    record BudgetRequest(@jakarta.validation.constraints.NotNull @jakarta.validation.constraints.DecimalMin("0.01") BigDecimal usd) {}
 
     record DecisionRequest(Approval.Decision decision, @Size(max = 2000) String comment) {}
 
     private final WorkOrderService service;
     private final RunQueue runs;
+    private final com.anode.factory.run.Budgets budgets;
     private final JsonMapper json;
 
-    WorkOrderController(WorkOrderService service, RunQueue runs, JsonMapper json) {
+    WorkOrderController(WorkOrderService service, RunQueue runs, com.anode.factory.run.Budgets budgets, JsonMapper json) {
         this.service = service;
         this.runs = runs;
+        this.budgets = budgets;
         this.json = json;
     }
 
@@ -104,7 +112,7 @@ class WorkOrderController {
         List<Run> workOrderRuns = runs.runsOf(id);
         BigDecimal cost = workOrderRuns.stream().map(Run::costUsd).filter(Objects::nonNull)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
-        return new Detail(view(service.get(id)), cost, workOrderRuns.stream().map(RunView::of).toList(),
+        return new Detail(view(service.get(id)), cost, budgets.capOf(id), budgets.raised(id).isPresent(), workOrderRuns.stream().map(RunView::of).toList(),
                 service.approvalsOf(id).stream().map(ApprovalView::of).toList());
     }
 
@@ -120,8 +128,9 @@ class WorkOrderController {
     }
 
     private WorkOrderView view(WorkOrder workOrder) {
-        return WorkOrderView.of(workOrder, workOrder.status() == WorkOrderStatus.RUNNING
-                ? runs.pauseReason(workOrder.id()) : Optional.empty());
+        return WorkOrderView.of(workOrder, workOrder.status().terminal() ? Optional.empty()
+                : workOrder.status() == WorkOrderStatus.RUNNING ? runs.pauseReason(workOrder.id())
+                : budgets.hold(workOrder.id()).map(hold -> "work order paused by " + hold.by()));
     }
 
     record ReworkRequest(String instructions, String step) {}
@@ -139,6 +148,37 @@ class WorkOrderController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void cancel(@PathVariable UUID id, Authentication user) {
         service.cancel(id, user.getName());
+    }
+
+    /** A new work order doing the work again; the earlier one stays for the record. */
+    @PostMapping("/work-orders/{id}/retry")
+    @PreAuthorize("hasAnyRole('ADMIN','DEVELOPER')")
+    ResponseEntity<WorkOrderView> retry(@PathVariable UUID id, @Valid @RequestBody(required = false) RetryRequest request,
+                                        Authentication user) {
+        WorkOrder retry = service.retry(id, request == null ? null : request.context(), user.getName());
+        return ResponseEntity.created(URI.create("/api/work-orders/" + retry.id())).body(view(service.get(retry.id())));
+    }
+
+    @PostMapping("/work-orders/{id}/pause")
+    @PreAuthorize("hasAnyRole('ADMIN','DEVELOPER')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void pause(@PathVariable UUID id, Authentication user) {
+        service.pause(id, user.getName());
+    }
+
+    @PostMapping("/work-orders/{id}/resume")
+    @PreAuthorize("hasAnyRole('ADMIN','DEVELOPER')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void resume(@PathVariable UUID id, Authentication user) {
+        service.resume(id, user.getName());
+    }
+
+    /** Raises what this work order may spend above the factory's cap: admins only, as the budgets are theirs. */
+    @PostMapping("/work-orders/{id}/budget")
+    @PreAuthorize("hasRole('ADMIN')")
+    com.anode.factory.run.Budgets.Raised budget(@PathVariable UUID id, @Valid @RequestBody BudgetRequest request,
+                                                Authentication admin) {
+        return service.raiseBudget(id, request.usd(), admin.getName());
     }
 
     @GetMapping("/approvals")

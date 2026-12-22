@@ -533,3 +533,42 @@ databaseChangeLog:
               - column: { name: token, type: text, constraints: { nullable: false } }
               - column: { name: updated_by, type: varchar(255), constraints: { nullable: false } }
               - column: { name: updated_at, type: timestamptz, constraints: { nullable: false } }
+  - changeSet:
+      id: 027-work-order-actions
+      author: digital-factory
+      comment: Retries (a new work order linked to the one retried), a raised per-work-order budget, and a pause of one work order
+      changes:
+        - addColumn:
+            tableName: work_orders
+            columns:
+              - column: { name: retry_of, type: uuid, constraints: { foreignKeyName: fk_work_orders_retry_of, references: work_orders(id) } }
+        - createTable:
+            tableName: work_order_budgets
+            columns:
+              - column: { name: work_order_id, type: uuid, constraints: { primaryKey: true, foreignKeyName: fk_work_order_budgets_work_order, references: work_orders(id) } }
+              - column: { name: usd, type: "numeric(12,4)", constraints: { nullable: false } }
+              - column: { name: raised_by, type: varchar(255), constraints: { nullable: false } }
+              - column: { name: raised_at, type: timestamptz, constraints: { nullable: false } }
+        - createTable:
+            tableName: work_order_holds
+            columns:
+              - column: { name: work_order_id, type: uuid, constraints: { primaryKey: true, foreignKeyName: fk_work_order_holds_work_order, references: work_orders(id) } }
+              - column: { name: held_by, type: varchar(255), constraints: { nullable: false } }
+              - column: { name: held_at, type: timestamptz, constraints: { nullable: false } }
+        - sql:
+            splitStatements: false
+            sql: |
+              create function record_work_order_hold() returns trigger language plpgsql as $$
+              declare
+                row work_order_holds;
+              begin
+                row := case when TG_OP = 'DELETE' then old else new end;
+                insert into work_order_events (work_order_id, eval, type, data)
+                select row.work_order_id, w.eval_run_id is not null, 'work-order',
+                       jsonb_build_object('status', w.status, 'step', w.current_step, 'visit', w.current_visit,
+                                          'paused', TG_OP <> 'DELETE', 'by', row.held_by)
+                from work_orders w where w.id = row.work_order_id;
+                return null;
+              end $$;
+              create trigger work_order_holds_events after insert or delete on work_order_holds
+                for each row execute function record_work_order_hold();

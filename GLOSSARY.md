@@ -15,6 +15,9 @@
 | Feedback iteration | Boucle déclenchée par un retour de PR (revue, commentaire, CI rouge, conflit) : triage → code → preuves → push → réponse. |
 | Trusted author | Auteur dont les commentaires de PR peuvent déclencher du travail (droit d'écriture sur le dépôt ou liste blanche). |
 | Evidence | Fait établi par l'usine elle-même : diff, résultat des tests, résultat des tests d'acceptation. |
+| Retry | Nouveau work order refaisant le travail d'un work order échoué, bloqué, annulé ou fermé (`retryOf`), informé de la fin du précédent et d'un recadrage facultatif. Le précédent reste tel quel. À distinguer du rework, qui reprend le même work order bloqué. |
+| Pause (d'un work order) | Un work order retenu : ses runs en file attendent, aucun step n'avance ; distinct de la pause de l'usine. |
+| Revision | Décision de gate renvoyant le travail avec des consignes (le commentaire) : le workflow repart vers l'étape qui l'a produit. |
 | Verdict | Avis d'un agent relecteur : PASS ou REVISE. |
 | Settings | Paramètres en couches (défauts → global → dépôt), figés sur chaque work order à sa création. |
 | Autonomy policy | Jusqu'où une classe de work order va sans humain : PR brouillon, PR prête, fusion. |

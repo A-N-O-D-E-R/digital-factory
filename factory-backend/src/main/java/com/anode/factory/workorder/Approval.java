@@ -17,7 +17,9 @@ public class Approval {
     public enum Decision {
         PENDING,
         APPROVED,
-        REJECTED
+        REJECTED,
+        /** Sent back with instructions (the comment): the workflow goes back to rework what the gate showed. */
+        REVISION
     }
 
     @Id private UUID id;
