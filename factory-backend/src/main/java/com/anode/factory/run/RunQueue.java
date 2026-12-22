@@ -37,12 +37,14 @@ public class RunQueue {
     private final ApplicationEventPublisher events;
     private final RunProperties properties;
     private final Budgets budgets;
+    private final com.anode.factory.worker.ClaudeBilling claude;
     private final Clock clock;
     private final JsonMapper json;
 
     RunQueue(RunRepository runs, OutputSchemas schemas, ApplicationEventPublisher events, RunProperties properties,
-             Budgets budgets, Clock clock, JsonMapper json) {
+             Budgets budgets, com.anode.factory.worker.ClaudeBilling claude, Clock clock, JsonMapper json) {
         this.budgets = budgets;
+        this.claude = claude;
         this.json = json;
         this.runs = runs;
         this.schemas = schemas;
@@ -122,11 +124,39 @@ public class RunQueue {
         }
     }
 
+    /**
+     * A run failed. One that hit the Claude subscription's usage limit did not fail on its own: the quota is spent
+     * (the agents switch credentials, or runs wait for its reset) and the same attempt is queued again.
+     */
     @Transactional
     public void fail(UUID runId, UUID workerId, String error, BigDecimal costUsd) {
         Run run = ownedRunning(runId, workerId);
         run.finish(RunStatus.FAILED, null, error, costUsd, clock.instant());
+        Optional<Optional<Instant>> usageLimit = usageLimit(error);
+        if (run.kind() == RunKind.AGENT && usageLimit.isPresent()) {
+            log.warn("Run {} hit the Claude usage limit: queued again", run.id());
+            claude.quotaExhausted(usageLimit.get().orElse(null), "usage limit reached by run " + run.id());
+            runs.save(new Run(run.workOrderId(), run.stepId(), run.visit(), run.slot(), run.kind(), run.task(),
+                    run.outputSchema(), run.attempt(), run.input(), run.budgetUsd(), clock.instant()));
+            return;
+        }
         retryOrFinish(run);
+    }
+
+    private static final java.util.regex.Pattern USAGE_LIMIT = java.util.regex.Pattern.compile(
+            "(?i)usage limit reached(?:\\|(\\d{9,11}))?|out of extra usage|rate_limit_error.*(?:quota|usage)");
+
+    /** Whether the error is the subscription's usage limit, with its reset when the message tells it. */
+    static Optional<Optional<Instant>> usageLimit(String error) {
+        if (error == null) {
+            return Optional.empty();
+        }
+        var matcher = USAGE_LIMIT.matcher(error);
+        if (!matcher.find()) {
+            return Optional.empty();
+        }
+        return Optional.of(matcher.groupCount() >= 1 && matcher.group(1) != null
+                ? Optional.of(Instant.ofEpochSecond(Long.parseLong(matcher.group(1)))) : Optional.empty());
     }
 
     /** The end of a finished run's sandbox output, as its worker reported it. */

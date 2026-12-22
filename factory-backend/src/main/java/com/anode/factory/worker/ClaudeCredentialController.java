@@ -1,12 +1,9 @@
 package com.anode.factory.worker;
 
-import java.sql.Timestamp;
-import java.time.Clock;
+import jakarta.validation.constraints.NotNull;
 import java.time.Instant;
-import java.util.Optional;
-import org.springframework.http.HttpStatus;
+import java.util.Map;
 import org.springframework.http.ResponseEntity;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -14,93 +11,86 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 
 /**
- * The Claude credential of the agents, set by an admin: an OAuth token ({@code claude setup-token})
- * or a Console API key. Write-only for admins (its kind and first characters shown); workers get it
- * for their agent sandboxes.
+ * The agents' Claude credentials, set by admins: write-only (their kind and first characters shown); workers get
+ * the one in use for their agent sandboxes. The quota of the subscription, and which credential is used.
  */
 @RestController
 class ClaudeCredentialController {
 
-    record ClaudeCredentialStatus(boolean configured, String type, String hint, String updatedBy, Instant updatedAt) {}
+    /**
+     * {@code configured}, {@code type}, {@code hint}: the credential in use; {@code credentials}: both, by kind;
+     * {@code quota}: the last probe of the subscription.
+     */
+    record ClaudeCredentialStatus(boolean configured, String type, String hint, String updatedBy, Instant updatedAt,
+                                  ClaudeBilling.Mode mode, Instant subscriptionResumeAt, Instant exhaustedUntil,
+                                  Map<String, ClaudeBilling.Credential> credentials, ClaudeQuota.Probe quota) {}
 
-    record TokenRequest(String token) {}
+    /** {@code expiresAt}: when an OAuth token stops working (a year after {@code claude setup-token}), for the reminder. */
+    record TokenRequest(String token, Instant expiresAt) {}
 
-    /** The environment variable the agent reads it from, and its value. */
-    record ModelCredential(String variable, String value) {}
+    /** {@code subscriptionResumeAt}: back to the subscription by itself then (pay per use only). */
+    record BillingRequest(@NotNull ClaudeBilling.Mode mode, Instant subscriptionResumeAt) {}
 
-    private record Stored(String token, String updatedBy, Instant updatedAt) {}
+    private final ClaudeBilling billing;
+    private final ClaudeQuota quota;
 
-    private final JdbcClient jdbc;
-    private final Clock clock;
+    ClaudeCredentialController(ClaudeBilling billing, ClaudeQuota quota) {
+        this.billing = billing;
+        this.quota = quota;
+    }
 
-    ClaudeCredentialController(JdbcClient jdbc, Clock clock) {
-        this.jdbc = jdbc;
-        this.clock = clock;
+    private ClaudeCredentialStatus status(ClaudeBilling.State state) {
+        ClaudeBilling.Credential used = state.credentials().get(state.mode().kind());
+        if (used == null && !state.credentials().isEmpty()) {
+            used = state.credentials().values().iterator().next();
+        }
+        return new ClaudeCredentialStatus(used != null, used == null ? null : used.kind(),
+                used == null ? null : used.hint(), used == null ? null : used.updatedBy(),
+                used == null ? null : used.updatedAt(), state.mode(), state.subscriptionResumeAt(), state.exhaustedUntil(),
+                state.credentials(), quota.last().orElse(null));
     }
 
     @GetMapping("/api/claude-credential")
     @PreAuthorize("hasRole('ADMIN')")
     ClaudeCredentialStatus status() {
-        return stored().map(s -> new ClaudeCredentialStatus(true, apiKey(s.token()) ? "api_key" : "oauth_token",
-                s.token().substring(0, Math.min(10, s.token().length())) + "…", s.updatedBy(), s.updatedAt()))
-                .orElse(new ClaudeCredentialStatus(false, null, null, null, null));
+        return status(billing.state());
     }
 
     @PutMapping("/api/claude-credential")
     @PreAuthorize("hasRole('ADMIN')")
     ClaudeCredentialStatus set(@RequestBody TokenRequest request, Authentication admin) {
-        String token = clean(request.token());
-        jdbc.sql("""
-                insert into claude_credential (id, token, updated_by, updated_at) values (1, :token, :by, :at)
-                on conflict (id) do update set token = excluded.token, updated_by = excluded.updated_by,
-                  updated_at = excluded.updated_at""")
-                .param("token", token).param("by", admin.getName()).param("at", Timestamp.from(clock.instant()))
-                .update();
-        return status();
+        return status(billing.set(request.token(), request.expiresAt(), admin.getName()));
     }
 
+    /** {@code kind}: oauth_token or api_key; none: both. */
     @DeleteMapping("/api/claude-credential")
     @PreAuthorize("hasRole('ADMIN')")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    void clear() {
-        jdbc.sql("delete from claude_credential").update();
+    ResponseEntity<Void> clear(@RequestParam(required = false) String kind, Authentication admin) {
+        billing.clear(kind, admin.getName());
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/api/claude-credential/billing")
+    @PreAuthorize("hasRole('ADMIN')")
+    ClaudeCredentialStatus billing(@RequestBody @jakarta.validation.Valid BillingRequest request, Authentication admin) {
+        return status(billing.switchMode(request.mode(), request.subscriptionResumeAt(), admin.getName()));
+    }
+
+    /** Probes the subscription's quota now. */
+    @PostMapping("/api/claude-credential/quota")
+    @PreAuthorize("hasRole('ADMIN')")
+    ClaudeQuota.Probe probe() {
+        return quota.probe();
     }
 
     /** No body when none is set. */
     @PostMapping("/internal/claude-credential")
     @PreAuthorize("hasRole('WORKER')")
-    ResponseEntity<ModelCredential> forWorker() {
-        return stored().map(s -> ResponseEntity.ok(new ModelCredential(
-                        apiKey(s.token()) ? "ANTHROPIC_API_KEY" : "CLAUDE_CODE_OAUTH_TOKEN", s.token())))
-                .orElse(ResponseEntity.noContent().build());
-    }
-
-    private Optional<Stored> stored() {
-        return jdbc.sql("select token, updated_by, updated_at from claude_credential where id = 1")
-                .query((rs, i) -> new Stored(rs.getString(1), rs.getString(2), rs.getTimestamp(3).toInstant()))
-                .optional();
-    }
-
-    private static boolean apiKey(String token) {
-        return token.startsWith("sk-ant-api");
-    }
-
-    /** One value, surrounding quotes (a pasted shell value) removed. */
-    static String clean(String token) {
-        String cleaned = token == null ? "" : token.strip();
-        if (cleaned.length() >= 2 && (cleaned.startsWith("'") && cleaned.endsWith("'")
-                || cleaned.startsWith("\"") && cleaned.endsWith("\""))) {
-            cleaned = cleaned.substring(1, cleaned.length() - 1).strip();
-        }
-        if (cleaned.isEmpty() || cleaned.chars().anyMatch(Character::isWhitespace)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "The token is one value, without spaces nor line breaks");
-        }
-        return cleaned;
+    ResponseEntity<ClaudeBilling.ModelCredential> forWorker() {
+        return billing.forWorker().map(ResponseEntity::ok).orElse(ResponseEntity.noContent().build());
     }
 }

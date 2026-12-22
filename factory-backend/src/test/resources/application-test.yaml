@@ -18,6 +18,8 @@ logging:
   level:
     root: WARN
 factory:
+  claude:
+    quota-probe: false
   fleet:
     reap-interval: 1h
     autoscale-interval: 1h

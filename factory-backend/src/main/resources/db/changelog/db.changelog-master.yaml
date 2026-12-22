@@ -601,3 +601,37 @@ databaseChangeLog:
               - column: { name: instance_id, type: varchar(255) }
               - column: { name: retiring, type: boolean, defaultValueBoolean: false, constraints: { nullable: false } }
               - column: { name: terminated_at, type: timestamptz }
+  - changeSet:
+      id: 030-claude-billing
+      author: digital-factory
+      comment: Both Claude credentials (subscription OAuth token, Console API key) and which one the agents use, switched on quota exhaustion
+      changes:
+        - createTable:
+            tableName: claude_credentials
+            columns:
+              - column: { name: kind, type: varchar(16), constraints: { primaryKey: true } }
+              - column: { name: token, type: text, constraints: { nullable: false } }
+              - column: { name: expires_at, type: timestamptz }
+              - column: { name: updated_by, type: varchar(255), constraints: { nullable: false } }
+              - column: { name: updated_at, type: timestamptz, constraints: { nullable: false } }
+        - sql:
+            sql: >
+              insert into claude_credentials (kind, token, updated_by, updated_at)
+              select case when token like 'sk-ant-api%' then 'api_key' else 'oauth_token' end, token, updated_by, updated_at
+              from claude_credential
+        - dropTable:
+            tableName: claude_credential
+        - createTable:
+            tableName: claude_billing
+            columns:
+              - column: { name: id, type: smallint, constraints: { primaryKey: true } }
+              - column: { name: mode, type: varchar(16), constraints: { nullable: false } }
+              - column: { name: subscription_resume_at, type: timestamptz }
+              - column: { name: exhausted_until, type: timestamptz }
+              - column: { name: updated_by, type: varchar(255) }
+              - column: { name: updated_at, type: timestamptz }
+        - sql:
+            sql: >
+              insert into claude_billing (id, mode, updated_by, updated_at)
+              select 1, case when exists (select 1 from claude_credentials where kind = 'oauth_token') then 'SUBSCRIPTION'
+                             else 'PAY_PER_USE' end, 'factory', now()

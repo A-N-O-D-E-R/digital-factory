@@ -33,9 +33,12 @@ public class Budgets {
     private final FactoryStateRepository states;
     private final RunRepository runs;
     private final JdbcClient jdbc;
+    private final com.anode.factory.worker.ClaudeBilling claude;
     private final Clock clock;
 
-    Budgets(FactoryStateRepository states, RunRepository runs, JdbcClient jdbc, Clock clock) {
+    Budgets(FactoryStateRepository states, RunRepository runs, JdbcClient jdbc,
+            com.anode.factory.worker.ClaudeBilling claude, Clock clock) {
+        this.claude = claude;
         this.states = states;
         this.runs = runs;
         this.jdbc = jdbc;
@@ -57,6 +60,12 @@ public class Budgets {
         FactoryState state = row();
         if (state.paused()) {
             return Optional.of("factory paused");
+        }
+        if (reservation.signum() > 0) { // an agent run: it needs Claude
+            Optional<Instant> exhausted = claude.exhaustedUntil();
+            if (exhausted.isPresent()) {
+                return Optional.of("Claude subscription quota exhausted until " + exhausted.get());
+            }
         }
         Optional<Hold> hold = hold(workOrderId);
         if (hold.isPresent()) {
