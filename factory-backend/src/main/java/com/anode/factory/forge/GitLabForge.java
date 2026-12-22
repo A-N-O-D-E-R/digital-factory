@@ -107,6 +107,20 @@ class GitLabForge implements Forge, IntegrationCheck {
     }
 
     @Override
+    public BranchState branch(CodeRepository repository, String branch) {
+        try {
+            String merged = gitlab.getMergeRequestApi()
+                    .getMergeRequests(repository.path(), Constants.MergeRequestState.MERGED).stream()
+                    .filter(mr -> branch.equals(mr.getSourceBranch()))
+                    .map(MergeRequest::getWebUrl).findFirst().orElse(null);
+            boolean exists = gitlab.getRepositoryApi().getOptionalBranch(repository.path(), branch).isPresent();
+            return new BranchState(exists, merged);
+        } catch (GitLabApiException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    @Override
     public boolean canWrite(CodeRepository repository, String login) {
         try {
             var user = gitlab.getUserApi().getUser(login);

@@ -48,6 +48,28 @@ public class FakeTicketSource implements TicketSource, IntegrationCheck {
         return ticket;
     }
 
+    /** A ticket of epic {@code parent}, waiting for {@code blockers}. */
+    public Ticket file(String project, int number, String title, String label, String parent, List<Ticket.Blocker> blockers) {
+        TicketRef ref = new TicketRef(type(), project, Integer.toString(number));
+        Ticket ticket = new Ticket(ref, title, "Body of " + title, "https://github.test/" + project + "/issues/" + number,
+                parent, blockers);
+        tickets.put(ref.key(), ticket);
+        labels.put(ref.key(), label);
+        return ticket;
+    }
+
+    private final Map<String, String> statuses = new ConcurrentHashMap<>();
+
+    /** The ticket's status from now on. */
+    public void status(String key, String status) {
+        statuses.put(key, status);
+    }
+
+    @Override
+    public Optional<String> status(TicketRef ref) {
+        return Optional.ofNullable(statuses.get(ref.key()));
+    }
+
     /** "key: comment" in order. */
     public List<String> comments() {
         return comments;

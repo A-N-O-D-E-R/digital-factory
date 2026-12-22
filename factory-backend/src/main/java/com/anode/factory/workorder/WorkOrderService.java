@@ -226,7 +226,7 @@ public class WorkOrderService {
     @Transactional
     public void pause(UUID workOrderId, String by) {
         WorkOrder workOrder = workOrders.lock(workOrderId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        if (workOrder.status().terminal()) {
+        if (!workOrder.status().factoryActs()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Work order is " + workOrder.status());
         }
         if (!budgets.hold(workOrderId, by)) {
@@ -249,12 +249,56 @@ public class WorkOrderService {
     @Transactional
     public Budgets.Raised raiseBudget(UUID workOrderId, BigDecimal usd, String by) {
         WorkOrder workOrder = workOrders.lock(workOrderId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        if (workOrder.status().terminal()) {
+        if (!workOrder.status().factoryActs()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Work order is " + workOrder.status());
         }
         Budgets.Raised raised = budgets.raise(workOrderId, usd, by);
         events.publishEvent(new WorkOrderExecution.Resume(workOrderId));
         return raised;
+    }
+
+    /**
+     * A person takes a blocked work order over: the factory no longer acts on it and follows its branch until it is
+     * merged or deleted. {@code pushed}: whether its branch was pushed already (else the follow waits for it).
+     */
+    @Transactional
+    public void takeOver(UUID workOrderId, String by) {
+        WorkOrder workOrder = workOrders.lock(workOrderId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if (workOrder.status() != WorkOrderStatus.BLOCKED) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Only a blocked work order is taken over; it is "
+                    + workOrder.status());
+        }
+        boolean pushed = runs.runsOf(workOrderId).stream()
+                .anyMatch(run -> run.kind() == com.anode.factory.run.RunKind.PUSH
+                        && run.status() == com.anode.factory.run.RunStatus.SUCCEEDED);
+        workOrder.learn(Map.of("takeover.by", by, "takeover.branchSeen", pushed), clock.instant());
+        workOrder.takeOver("taken over by " + by, clock.instant());
+    }
+
+    public List<WorkOrder> takenOver() {
+        return workOrders.findByStatus(WorkOrderStatus.HUMAN_TAKEOVER);
+    }
+
+    /** The branch of a taken-over work order exists: once gone, it means the work was dropped. */
+    @Transactional
+    public void branchSeen(UUID workOrderId) {
+        workOrders.lock(workOrderId).ifPresent(w -> w.learn(Map.of("takeover.branchSeen", true), clock.instant()));
+    }
+
+    /** The end of a take-over: its branch was merged ({@code merged}), or deleted. */
+    @Transactional
+    public void endTakeover(UUID workOrderId, boolean merged, String reason) {
+        WorkOrder workOrder = workOrders.lock(workOrderId).orElseThrow();
+        if (workOrder.status() == WorkOrderStatus.HUMAN_TAKEOVER) {
+            workOrder.finish(merged ? com.anode.factory.workflow.WorkflowDefinition.Outcome.MERGED
+                    : com.anode.factory.workflow.WorkflowDefinition.Outcome.CANCELLED, reason, clock.instant());
+        }
+    }
+
+    /** How many of {@code workOrderIds} stopped (blocked or failed) since {@code since}. */
+    public long stoppedSince(java.util.Collection<UUID> workOrderIds, Instant since) {
+        return workOrderIds.isEmpty() ? 0 : workOrders.countStopped(workOrderIds,
+                List.of(WorkOrderStatus.BLOCKED, WorkOrderStatus.FAILED), since);
     }
 
     @Transactional

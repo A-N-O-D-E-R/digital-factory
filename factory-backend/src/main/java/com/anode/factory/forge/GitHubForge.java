@@ -137,6 +137,31 @@ class GitHubForge implements Forge, IntegrationCheck {
     }
 
     @Override
+    public BranchState branch(CodeRepository repository, String branch) {
+        try {
+            GHRepository repo = repo(repository);
+            String merged = repo.queryPullRequests().state(GHIssueState.CLOSED).head(repository.owner() + ":" + branch)
+                    .list().toList().stream().filter(pr -> {
+                        try {
+                            return pr.isMerged();
+                        } catch (IOException e) {
+                            throw new UncheckedIOException(e);
+                        }
+                    }).map(pr -> pr.getHtmlUrl().toString()).findFirst().orElse(null);
+            boolean exists;
+            try {
+                repo.getBranch(branch);
+                exists = true;
+            } catch (org.kohsuke.github.GHFileNotFoundException e) {
+                exists = false;
+            }
+            return new BranchState(exists, merged);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    @Override
     public boolean canWrite(CodeRepository repository, String login) {
         try {
             GHPermissionType permission = repo(repository).getPermission(login);

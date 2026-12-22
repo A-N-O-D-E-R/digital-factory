@@ -572,3 +572,20 @@ databaseChangeLog:
               end $$;
               create trigger work_order_holds_events after insert or delete on work_order_holds
                 for each row execute function record_work_order_hold();
+  - changeSet:
+      id: 028-intake-extras
+      author: digital-factory
+      comment: Intake rules' dependencies, circuit breaker and epic queue; a work order a person took over
+      changes:
+        - addColumn:
+            tableName: intake_rules
+            columns:
+              - column: { name: dependencies_enabled, type: boolean, defaultValueBoolean: true, constraints: { nullable: false } }
+              - column: { name: dependency_link_types, type: jsonb, defaultValue: '["Blocks"]', constraints: { nullable: false } }
+              - column: { name: resolved_statuses, type: jsonb, defaultValue: '[]', constraints: { nullable: false } }
+              - column: { name: max_failures, type: int }
+              - column: { name: armed_at, type: timestamptz }
+              - column: { name: paused_reason, type: text }
+              - column: { name: epics, type: jsonb, defaultValue: '[]', constraints: { nullable: false } }
+              - column: { name: current_epic, type: varchar(255) }
+              - column: { name: handover_statuses, type: jsonb, defaultValue: '[]', constraints: { nullable: false } }

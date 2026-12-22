@@ -14,6 +14,8 @@ interface ImportedTicketRepository extends JpaRepository<ImportedTicket, String>
     /** The ticket a work order was made from (the latest import of it). */
     Optional<ImportedTicket> findFirstByWorkOrderId(java.util.UUID workOrderId);
 
+    List<ImportedTicket> findByRuleId(java.util.UUID ruleId);
+
     List<ImportedTicket> findByReportedIsNullOrReportedNot(ImportedTicket.Progress reported);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

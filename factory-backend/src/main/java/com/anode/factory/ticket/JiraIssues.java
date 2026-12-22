@@ -13,7 +13,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.stream.Stream;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
@@ -26,7 +25,7 @@ import org.springframework.stereotype.Component;
 @ConditionalOnProperty(prefix = "anode.jira", name = {"base-url", "email", "api-token"}) // as the starter's JiraClient
 class JiraIssues implements TicketSource, IntegrationCheck {
 
-    private static final List<String> FIELDS = List.of("summary", "description");
+    private static final List<String> FIELDS = List.of("summary", "description", "parent", "issuelinks");
     /** OPS-12: what people type, Jira being the only source with such keys. */
     private static final Pattern ISSUE_KEY = Pattern.compile("(([A-Z][A-Z0-9_]+)-\\d+)");
 
@@ -73,8 +72,40 @@ class JiraIssues implements TicketSource, IntegrationCheck {
     private Ticket ticket(IssueBean issue) {
         String project = issue.getKey().substring(0, issue.getKey().lastIndexOf('-'));
         Map<String, Object> fields = issue.getFields();
+        String parent = fields.get("parent") instanceof Map<?, ?> p && p.get("key") instanceof String key ? key : null;
         return new Ticket(new TicketRef(type(), project, issue.getKey()), String.valueOf(fields.get("summary")),
-                AdfText.of(fields.get("description")), baseUrl + "/browse/" + issue.getKey());
+                AdfText.of(fields.get("description")), baseUrl + "/browse/" + issue.getKey(), parent, blockers(fields));
+    }
+
+    @Override
+    public Optional<String> status(TicketRef ref) {
+        Object status = jira.issues().getIssue(ref.id(), List.of("status"), null, null, null, null, null).getFields()
+                .get("status");
+        return status instanceof Map<?, ?> s && s.get("name") instanceof String name ? Optional.of(name) : Optional.empty();
+    }
+
+    /**
+     * The issues this one is linked to as waiting for them: on the waiting issue, the other one is the link's
+     * {@code inwardIssue} ({@code type.inward} reads "is blocked by" for Blocks). Which link types count, and which
+     * statuses resolve a blocker, is the intake rule's to say. A blocker whose status is not in the answer is not
+     * done: better to wait than to start a ticket that must not start.
+     */
+    static List<Ticket.Blocker> blockers(Map<String, Object> fields) {
+        if (fields == null || !(fields.get("issuelinks") instanceof List<?> links)) {
+            return List.of();
+        }
+        List<Ticket.Blocker> blockers = new java.util.ArrayList<>();
+        for (Object link : links) {
+            if (!(link instanceof Map<?, ?> l) || !(l.get("inwardIssue") instanceof Map<?, ?> other)
+                    || !(other.get("key") instanceof String key) || !(l.get("type") instanceof Map<?, ?> type)) {
+                continue;
+            }
+            String status = other.get("fields") instanceof Map<?, ?> f && f.get("status") instanceof Map<?, ?> s
+                    && s.get("name") instanceof String name ? name : null;
+            blockers.add(new Ticket.Blocker(new TicketRef("jira", key.substring(0, key.lastIndexOf('-')), key),
+                    String.valueOf(type.get("name")), status, done(other)));
+        }
+        return blockers;
     }
 
     @Override
@@ -83,41 +114,16 @@ class JiraIssues implements TicketSource, IntegrationCheck {
     }
 
     /**
-     * Matching issues, newest first, <b>without those still blocked</b>: an issue with an "is blocked by" link to an issue that is
-     * not done is left for a later pass, so a roadmap's order is respected (productDesigner exports its Tickets with "Blocks"
-     * links) instead of every ticket being started in parallel. Importing one by hand ({@link #read}) is not held back.
+     * Matching issues, newest first, with their epic and their blockers: the intake rule decides which of them wait
+     * (productDesigner exports its Tickets with "Blocks" links, so that a roadmap's order is respected).
      */
     @Override
     public List<Ticket> search(String project, String filter, int limit) {
         SearchAndReconcileRequestBean query = new SearchAndReconcileRequestBean();
         query.setJql("project = \"" + project.replace("\"", "") + "\" AND (" + filter + ") ORDER BY created DESC");
         query.setMaxResults(limit);
-        query.setFields(Stream.concat(FIELDS.stream(), Stream.of("issuelinks")).toList());
-        return jira.search().searchAndReconsileIssuesUsingJqlPost(query).getIssues().stream()
-                .filter(issue -> !blockedByOpenIssue(issue.getFields()))
-                .map(this::ticket).toList();
-    }
-
-    /**
-     * Whether the issue's {@code issuelinks} hold a "Blocks" link whose blocker is not done. On the blocked issue the blocker is
-     * the link's {@code inwardIssue} ("is blocked by"); its {@code status.statusCategory.key} is {@code done} once resolved. A
-     * blocker whose status is not in the answer counts as open: better to wait than to start a ticket that must not start.
-     */
-    static boolean blockedByOpenIssue(Map<String, Object> fields) {
-        if (fields == null || !(fields.get("issuelinks") instanceof List<?> links)) {
-            return false;
-        }
-        for (Object link : links) {
-            if (!(link instanceof Map<?, ?> l) || !(l.get("inwardIssue") instanceof Map<?, ?> blocker)) {
-                continue;
-            }
-            boolean blocks = l.get("type") instanceof Map<?, ?> type
-                    && ("Blocks".equalsIgnoreCase(String.valueOf(type.get("name"))) || "is blocked by".equalsIgnoreCase(String.valueOf(type.get("inward"))));
-            if (blocks && !done(blocker)) {
-                return true;
-            }
-        }
-        return false;
+        query.setFields(FIELDS);
+        return jira.search().searchAndReconsileIssuesUsingJqlPost(query).getIssues().stream().map(this::ticket).toList();
     }
 
     private static boolean done(Map<?, ?> issue) {

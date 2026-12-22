@@ -14,7 +14,17 @@ public enum WorkOrderStatus {
     /** Its PR was merged. */
     MERGED,
     /** Its PR was closed without being merged. */
-    CLOSED;
+    CLOSED,
+    /**
+     * Was blocked, and a person took the work over: the factory no longer acts on it, it only follows its branch
+     * until it is merged (MERGED) or deleted (CANCELLED).
+     */
+    HUMAN_TAKEOVER;
+
+    /** Whether the factory moves it on (not ended, not taken over by a person). */
+    public boolean factoryActs() {
+        return !terminal() && this != HUMAN_TAKEOVER;
+    }
 
     public boolean terminal() {
         return this == DONE || this == BLOCKED || this == FAILED || this == CANCELLED || this == MERGED

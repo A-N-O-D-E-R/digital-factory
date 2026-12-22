@@ -204,6 +204,12 @@ public class WorkOrder {
         return reworkStep;
     }
 
+    void takeOver(String reason, Instant now) {
+        status = WorkOrderStatus.HUMAN_TAKEOVER;
+        outcomeReason = reason;
+        updatedAt = now;
+    }
+
     void finish(Outcome outcome, String reason, Instant now) {
         status = switch (outcome) {
             case DONE -> WorkOrderStatus.DONE;

@@ -38,19 +38,28 @@ class IntakeController {
 
     record RuleRequest(String name, @NotBlank String source, @Size(max = 255) String project,
                        @Size(max = 2000) String filter, @NotBlank String repository, String workflow, Integer maxRead,
-                       Integer maxCreated, Boolean enabled) {
+                       Integer maxCreated, Boolean enabled, Boolean dependenciesEnabled,
+                       @Size(max = 20) List<@Size(max = 100) String> dependencyLinkTypes,
+                       @Size(max = 20) List<@Size(max = 100) String> resolvedStatuses, Integer maxFailures,
+                       @Size(max = 50) List<@Size(max = 100) String> epics, String currentEpic,
+                       @Size(max = 20) List<@Size(max = 100) String> handoverStatuses) {
         Intake.RuleSettings settings() {
-            return new Intake.RuleSettings(source, project, filter, repository, workflow, maxRead, maxCreated, enabled);
+            return new Intake.RuleSettings(source, project, filter, repository, workflow, maxRead, maxCreated, enabled,
+                    dependenciesEnabled, dependencyLinkTypes, resolvedStatuses, maxFailures, epics, currentEpic,
+                    handoverStatuses);
         }
     }
 
     record RuleView(UUID id, String name, String source, String project, String filter, String repository,
-                    String workflow, int maxRead, int maxCreated, boolean enabled, Instant lastPolledAt,
-                    String lastError, String createdBy, Instant createdAt) {
+                    String workflow, int maxRead, int maxCreated, boolean enabled, boolean dependenciesEnabled,
+                    List<String> dependencyLinkTypes, List<String> resolvedStatuses, Integer maxFailures,
+                    String pausedReason, List<String> epics, String currentEpic, List<String> handoverStatuses,
+                    Instant lastPolledAt, String lastError, String createdBy, Instant createdAt) {
         static RuleView of(IntakeRule r) {
             return new RuleView(r.id(), r.name(), r.source(), r.project(), r.filter(), r.repository(), r.workflow(),
-                    r.maxRead(), r.maxCreated(), r.enabled(), r.lastPolledAt(), r.lastError(), r.createdBy(),
-                    r.createdAt());
+                    r.maxRead(), r.maxCreated(), r.enabled(), r.dependenciesEnabled(), r.dependencyLinkTypes(),
+                    r.resolvedStatuses(), r.maxFailures(), r.pausedReason(), r.epics(), r.currentEpic(),
+                    r.handoverStatuses(), r.lastPolledAt(), r.lastError(), r.createdBy(), r.createdAt());
         }
     }
 

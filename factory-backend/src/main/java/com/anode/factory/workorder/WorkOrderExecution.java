@@ -49,7 +49,7 @@ class WorkOrderExecution {
     @Transactional
     public void resume(UUID workOrderId) {
         WorkOrder workOrder = workOrders.lock(workOrderId).orElseThrow();
-        if (!workOrder.status().terminal()) {
+        if (workOrder.status().factoryActs()) {
             engine.resumeWorkflow(workOrder.caseId(), ENGINE, null);
         }
     }

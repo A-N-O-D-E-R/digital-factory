@@ -42,6 +42,12 @@ public interface Forge {
         return null;
     }
 
+    /** What became of a branch: whether it exists, and the PR it was merged through (its URL), if one was. */
+    record BranchState(boolean exists, String mergedPullRequest) {}
+
+    /** Where {@code branch} stands now (a person's PR from it counts as much as the factory's). */
+    BranchState branch(CodeRepository repository, String branch);
+
     /** Whether {@code login} may write to the repository: only such authors steer the factory. */
     boolean canWrite(CodeRepository repository, String login);
 }

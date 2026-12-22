@@ -18,6 +18,12 @@ interface WorkOrderRepository extends JpaRepository<WorkOrder, UUID> {
 
     List<WorkOrder> findByEvalRunIdIsNullOrderByCreatedAtDesc();
 
+    List<WorkOrder> findByStatus(WorkOrderStatus status);
+
+    /** How many of {@code ids} stopped (blocked or failed) since {@code since}. */
+    @Query("select count(w) from WorkOrder w where w.id in :ids and w.status in :statuses and w.updatedAt > :since")
+    long countStopped(java.util.Collection<UUID> ids, java.util.Collection<WorkOrderStatus> statuses, Instant since);
+
     List<WorkOrder> findByEvalRunIdOrderByCreatedAt(UUID evalRunId);
 
     @Query(value = "select * from work_orders where repository = :repository and facts ->> 'pr.number' = :number",
@@ -34,14 +40,14 @@ interface WorkOrderRepository extends JpaRepository<WorkOrder, UUID> {
     /** The work orders watching an open PR. */
     @Query(value = """
             select * from work_orders where jsonb_exists(facts, 'pr.number')
-            and status not in ('DONE', 'BLOCKED', 'FAILED', 'CANCELLED', 'MERGED', 'CLOSED')
+            and status not in ('DONE', 'BLOCKED', 'FAILED', 'CANCELLED', 'MERGED', 'CLOSED', 'HUMAN_TAKEOVER')
             and coalesce(facts ->> 'pr.event', '') not in ('merged', 'closed')""", nativeQuery = true)
     List<WorkOrder> findWithOpenPullRequest();
 
     /** The work orders watching an open PR on {@code repository}. */
     @Query(value = """
             select * from work_orders where repository = :repository and jsonb_exists(facts, 'pr.number')
-            and status not in ('DONE', 'BLOCKED', 'FAILED', 'CANCELLED', 'MERGED', 'CLOSED')
+            and status not in ('DONE', 'BLOCKED', 'FAILED', 'CANCELLED', 'MERGED', 'CLOSED', 'HUMAN_TAKEOVER')
             and coalesce(facts ->> 'pr.event', '') not in ('merged', 'closed')""", nativeQuery = true)
     List<WorkOrder> findWithOpenPullRequest(String repository);
 

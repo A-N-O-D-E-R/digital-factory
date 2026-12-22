@@ -83,7 +83,7 @@ class FactoryStep implements ContextualTask {
     @Override
     public TaskResponse execute(WorkflowContext context) {
         WorkOrder workOrder = current.of(context);
-        if (workOrder.status().terminal()) {
+        if (!workOrder.status().factoryActs()) {
             return StepResult.WAIT.response(); // ended by a step (e.g. a failed run): never moves again
         }
         if (budgets.hold(workOrder.id()).isPresent()) {

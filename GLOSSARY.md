@@ -15,6 +15,10 @@
 | Feedback iteration | Boucle déclenchée par un retour de PR (revue, commentaire, CI rouge, conflit) : triage → code → preuves → push → réponse. |
 | Trusted author | Auteur dont les commentaires de PR peuvent déclencher du travail (droit d'écriture sur le dépôt ou liste blanche). |
 | Evidence | Fait établi par l'usine elle-même : diff, résultat des tests, résultat des tests d'acceptation. |
+| Blocker | Ticket dont un autre attend (lien Jira « Blocks » ou type choisi par l'intake rule) ; résolu s'il est terminé pour sa source, dans un statut déclaré résolu, ou fusionné par l'usine. |
+| Circuit breaker | Seuil d'une intake rule (`maxFailures`) : trop de ses work orders bloqués ou en échec, elle se désactive ; la réactiver acquitte. |
+| Epic queue | File d'epics d'une intake rule, livrés dans l'ordre : les tickets de l'epic courant (et ce qui les bloque) d'abord. |
+| Takeover | Un humain reprend un work order bloqué (bouton, ou ticket passé à un statut de handover) : `HUMAN_TAKEOVER`, l'usine n'agit plus et suit la branche jusqu'à sa fusion (MERGED) ou sa suppression (CANCELLED). |
 | Retry | Nouveau work order refaisant le travail d'un work order échoué, bloqué, annulé ou fermé (`retryOf`), informé de la fin du précédent et d'un recadrage facultatif. Le précédent reste tel quel. À distinguer du rework, qui reprend le même work order bloqué. |
 | Pause (d'un work order) | Un work order retenu : ses runs en file attendent, aucun step n'avance ; distinct de la pause de l'usine. |
 | Revision | Décision de gate renvoyant le travail avec des consignes (le commentaire) : le workflow repart vers l'étape qui l'a produit. |

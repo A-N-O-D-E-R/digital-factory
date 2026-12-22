@@ -23,9 +23,11 @@ factory:
     judge-interval: 200ms
   intake:
     report-interval: 200ms
+    handover-interval: 200ms
   prwatch:
     limits-interval: 200ms
     poll-interval: 300ms
+    takeover-interval: 200ms
   tickets:
     transitions:
       github:

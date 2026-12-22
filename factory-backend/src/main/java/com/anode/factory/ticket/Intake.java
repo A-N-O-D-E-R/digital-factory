@@ -7,6 +7,7 @@ import com.anode.factory.workorder.WorkOrderService;
 import com.anode.factory.workorder.WorkOrderStatus;
 import java.time.Clock;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -32,8 +33,21 @@ public class Intake {
     /** What one pass of a rule did. */
     public record Pass(int read, int created) {}
 
+    /**
+     * Null lists and switches keep their current value (the defaults for a new rule): dependencies on, link
+     * type Blocks, no breaker, no epic queue, no handover status.
+     */
     public record RuleSettings(String source, String project, String filter, String repository, String workflow,
-                               Integer maxRead, Integer maxCreated, Boolean enabled) {}
+                               Integer maxRead, Integer maxCreated, Boolean enabled, Boolean dependenciesEnabled,
+                               List<String> dependencyLinkTypes, List<String> resolvedStatuses, Integer maxFailures,
+                               List<String> epics, String currentEpic, List<String> handoverStatuses) {
+
+        public RuleSettings(String source, String project, String filter, String repository, String workflow,
+                            Integer maxRead, Integer maxCreated, Boolean enabled) {
+            this(source, project, filter, repository, workflow, maxRead, maxCreated, enabled, null, null, null, null,
+                    null, null, null);
+        }
+    }
 
     private final TicketSources sources;
     private final IntakeRuleRepository rules;
@@ -42,12 +56,15 @@ public class Intake {
     private final Repositories repositories;
     private final WorkflowCatalog workflows;
     private final TransactionTemplate transaction;
+    private final org.springframework.context.ApplicationEventPublisher events;
     private final TicketProperties properties;
     private final Clock clock;
 
     Intake(TicketSources sources, IntakeRuleRepository rules, ImportedTicketRepository imported,
            WorkOrderService workOrders, Repositories repositories, WorkflowCatalog workflows,
-           PlatformTransactionManager transactions, TicketProperties properties, Clock clock) {
+           PlatformTransactionManager transactions, TicketProperties properties,
+           org.springframework.context.ApplicationEventPublisher events, Clock clock) {
+        this.events = events;
         this.sources = sources;
         this.rules = rules;
         this.imported = imported;
@@ -147,20 +164,149 @@ public class Intake {
 
     private Pass pass(UUID ruleId) {
         IntakeRule rule = rules.lock(ruleId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if (tripped(rule)) {
+            return new Pass(0, 0);
+        }
         TicketSource source = sources.of(rule.source());
-        List<Ticket> tickets = source.search(rule.project(), rule.filter(), rule.maxRead());
+        List<Ticket> found = source.search(rule.project(), rule.filter(), rule.maxRead());
+        List<Ticket> tickets = found.subList(0, Math.min(found.size(), rule.maxRead()));
+        if (!rule.epics().isEmpty()) {
+            Optional<List<Ticket>> queue = epicQueue(rule, tickets);
+            if (queue.isEmpty()) {
+                rule.polled(clock.instant(), null);
+                return new Pass(found.size(), 0);
+            }
+            tickets = queue.get();
+        }
         int created = 0;
-        for (Ticket ticket : tickets.subList(0, Math.min(tickets.size(), rule.maxRead()))) {
+        for (Ticket ticket : tickets) {
             if (created == rule.maxCreated()) {
                 break;
             }
-            if (!imported.existsById(ticket.ref().key())) {
+            if (!imported.existsById(ticket.ref().key()) && unblocked(rule, ticket)) {
                 create(source.read(ticket.ref()), rule.repository(), rule.workflow(), rule.id(), "intake:" + rule.name(), Optional.empty());
                 created++;
             }
         }
         rule.polled(clock.instant(), null);
-        return new Pass(tickets.size(), created);
+        return new Pass(found.size(), created);
+    }
+
+    /**
+     * Circuit breaker: once {@code maxFailures} of the rule's work orders stopped (blocked or failed) since it was
+     * (re)enabled, the rule turns itself off rather than pile up more work like it; enabling it again acknowledges.
+     */
+    private boolean tripped(IntakeRule rule) {
+        if (rule.maxFailures() == null) {
+            return false;
+        }
+        List<UUID> made = imported.findByRuleId(rule.id()).stream().map(ImportedTicket::workOrderId).toList();
+        long stopped = workOrders.stoppedSince(made, rule.armedAt() == null ? rule.createdAt() : rule.armedAt());
+        if (stopped < rule.maxFailures()) {
+            return false;
+        }
+        stop(rule, "circuit breaker: " + stopped + " work order(s) blocked or failed (limit " + rule.maxFailures() + ")");
+        return true;
+    }
+
+    private void stop(IntakeRule rule, String reason) {
+        log.warn("Intake rule {} stopped: {}", rule.name(), reason);
+        rule.stop(reason);
+        events.publishEvent(new RuleStopped(rule.id(), rule.name(), reason));
+    }
+
+    /** A rule turned itself off (breaker, epic queue delivered). */
+    public record RuleStopped(UUID ruleId, String name, String reason) {}
+
+    /**
+     * Whether every blocker of the ticket through the rule's link types is resolved: done for its source, in one
+     * of the rule's resolved statuses, or merged by the factory.
+     */
+    private boolean unblocked(IntakeRule rule, Ticket ticket) {
+        if (!rule.dependenciesEnabled()) {
+            return true;
+        }
+        return ticket.blockers().stream()
+                .filter(b -> rule.dependencyLinkTypes().stream().anyMatch(type -> type.equalsIgnoreCase(b.linkType())))
+                .allMatch(b -> b.done()
+                        || (b.status() != null && rule.resolvedStatuses().stream().anyMatch(b.status()::equalsIgnoreCase))
+                        || mergedByFactory(b.ref().key()));
+    }
+
+    private boolean mergedByFactory(String ticketKey) {
+        return imported.findById(ticketKey)
+                .map(t -> workOrders.get(t.workOrderId()).status() == WorkOrderStatus.MERGED).orElse(false);
+    }
+
+    /**
+     * The epic queue: the current epic's tickets first, then the rule's other tickets that block them (transitively).
+     * Once every ticket of the current epic is merged (or none is found any more), the next epic becomes current;
+     * after the last one the rule stops. Empty when there is nothing to import this pass.
+     */
+    private Optional<List<Ticket>> epicQueue(IntakeRule rule, List<Ticket> tickets) {
+        List<String> epics = rule.epics();
+        String current = rule.currentEpic() != null && epics.contains(rule.currentEpic()) ? rule.currentEpic()
+                : epics.getFirst();
+        List<Ticket> inEpic = tickets.stream().filter(t -> current.equals(t.parent())).toList();
+        if (inEpic.stream().allMatch(t -> mergedByFactory(t.ref().key()))) {
+            int next = epics.indexOf(current) + 1;
+            if (next >= epics.size()) {
+                stop(rule, "epic queue delivered: " + current + " (" + inEpic.size() + " ticket(s)) was the last");
+            } else {
+                log.info("Intake rule {}: {} delivered, next epic {}", rule.name(), current, epics.get(next));
+                rule.currentEpic(epics.get(next));
+            }
+            return Optional.empty();
+        }
+        rule.currentEpic(current);
+        var byKey = new java.util.LinkedHashMap<String, Ticket>();
+        tickets.forEach(t -> byKey.put(t.ref().key(), t));
+        // blockers before what they block, so that one pass can start a chain in order
+        var order = new java.util.LinkedHashMap<String, Ticket>();
+        inEpic.forEach(t -> blockersFirst(t, byKey, order, new java.util.HashSet<>()));
+        return Optional.of(List.copyOf(order.values()));
+    }
+
+    private static void blockersFirst(Ticket ticket, Map<String, Ticket> byKey, Map<String, Ticket> order,
+                                      java.util.Set<String> visiting) {
+        String key = ticket.ref().key();
+        if (order.containsKey(key) || !visiting.add(key)) {
+            return; // done already, or a cycle
+        }
+        for (Ticket.Blocker blocker : ticket.blockers()) {
+            Ticket other = byKey.get(blocker.ref().key());
+            if (other != null) {
+                blockersFirst(other, byKey, order, visiting);
+            }
+        }
+        order.put(key, ticket);
+    }
+
+    /**
+     * Handover: a blocked work order whose ticket a developer moved to one of its rule's handover statuses is taken
+     * over by them; the factory then follows its branch (see the prwatch module).
+     */
+    @Scheduled(fixedDelayString = "${factory.intake.handover-interval:5m}")
+    public void handovers() {
+        for (IntakeRule rule : rules.findAll()) {
+            if (rule.handoverStatuses().isEmpty()) {
+                continue;
+            }
+            TicketSource source = sources.of(rule.source());
+            for (ImportedTicket ticket : imported.findByRuleId(rule.id())) {
+                try {
+                    if (workOrders.get(ticket.workOrderId()).status() != WorkOrderStatus.BLOCKED) {
+                        continue;
+                    }
+                    Optional<String> status = source.status(sources.parse(ticket.ticket()));
+                    if (status.isPresent() && rule.handoverStatuses().stream().anyMatch(status.get()::equalsIgnoreCase)) {
+                        workOrders.takeOver(ticket.workOrderId(), "ticket moved to " + status.get());
+                    }
+                } catch (RuntimeException e) {
+                    log.warn("Cannot check the handover of {}", ticket.ticket(), e);
+                }
+            }
+        }
     }
 
     private void recordError(UUID ruleId, RuntimeException e) {
@@ -205,8 +351,29 @@ public class Intake {
         if (maxRead < 1 || maxRead > 100 || maxCreated < 1 || maxCreated > 20) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "maxRead is 1 to 100, maxCreated 1 to 20");
         }
-        rule.update(s.source(), s.project(), s.filter(), s.repository(), s.workflow(), maxRead, maxCreated,
-                s.enabled() == null || s.enabled());
+        rule.update(s.source(), s.project(), s.filter(), s.repository(), s.workflow(), maxRead, maxCreated);
+        rule.enable(s.enabled() == null || s.enabled(), clock.instant());
+        if (s.maxFailures() != null && s.maxFailures() < 1) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "maxFailures is at least 1");
+        }
+        List<String> epics = s.epics() != null ? s.epics().stream().map(String::strip).filter(e -> !e.isEmpty()).distinct().toList()
+                : rule.epics();
+        String currentEpic = s.currentEpic() != null && epics.contains(s.currentEpic()) ? s.currentEpic()
+                : rule.currentEpic() != null && epics.contains(rule.currentEpic()) ? rule.currentEpic()
+                : epics.isEmpty() ? null : epics.getFirst();
+        List<String> linkTypes = s.dependencyLinkTypes() != null ? clean(s.dependencyLinkTypes()) : rule.dependencyLinkTypes();
+        if (linkTypes.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "At least one dependency link type");
+        }
+        rule.extras(s.dependenciesEnabled() != null ? s.dependenciesEnabled() : rule.dependenciesEnabled(), linkTypes,
+                s.resolvedStatuses() != null ? clean(s.resolvedStatuses()) : rule.resolvedStatuses(),
+                s.maxFailures() != null || s.epics() != null ? s.maxFailures() : rule.maxFailures(), epics, currentEpic,
+                s.handoverStatuses() != null ? clean(s.handoverStatuses()) : rule.handoverStatuses());
+    }
+
+    private static List<String> clean(List<String> values) {
+        return values.stream().filter(java.util.Objects::nonNull).map(String::strip).filter(v -> !v.isEmpty())
+                .distinct().toList();
     }
 
     /** Comments each new step of the imported tickets' work orders; a failed comment is tried again next time. */

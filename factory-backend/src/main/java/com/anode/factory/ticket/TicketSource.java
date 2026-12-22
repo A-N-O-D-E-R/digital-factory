@@ -25,6 +25,11 @@ public interface TicketSource {
 
     void comment(TicketRef ref, String body);
 
+    /** The ticket's status now (a status name), for sources that have statuses. */
+    default Optional<String> status(TicketRef ref) {
+        return Optional.empty();
+    }
+
     /** Moves the ticket to {@code status} (a status or transition name); sources without statuses ignore it. */
     default void transition(TicketRef ref, String status) {}
 }

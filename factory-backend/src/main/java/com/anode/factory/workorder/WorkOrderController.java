@@ -159,6 +159,14 @@ class WorkOrderController {
         return ResponseEntity.created(URI.create("/api/work-orders/" + retry.id())).body(view(service.get(retry.id())));
     }
 
+    /** A person takes a blocked work order over: the factory follows its branch until merged or deleted. */
+    @PostMapping("/work-orders/{id}/takeover")
+    @PreAuthorize("hasAnyRole('ADMIN','DEVELOPER')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void takeOver(@PathVariable UUID id, Authentication user) {
+        service.takeOver(id, user.getName());
+    }
+
     @PostMapping("/work-orders/{id}/pause")
     @PreAuthorize("hasAnyRole('ADMIN','DEVELOPER')")
     @ResponseStatus(HttpStatus.NO_CONTENT)

@@ -86,6 +86,18 @@ public class FakeForge implements Forge {
         return "factory-user";
     }
 
+    private final Map<String, BranchState> branches = new ConcurrentHashMap<>();
+
+    /** Where {@code branch} stands from now on (by default: never pushed). */
+    public void branch(String branch, BranchState state) {
+        branches.put(branch, state);
+    }
+
+    @Override
+    public BranchState branch(CodeRepository repository, String branch) {
+        return branches.getOrDefault(branch, new BranchState(false, null));
+    }
+
     /** Only "maintainer" may write to the fake repositories. */
     @Override
     public boolean canWrite(CodeRepository repository, String login) {
