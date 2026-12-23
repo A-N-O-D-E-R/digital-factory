@@ -63,7 +63,7 @@ public class CodeRepository {
         this.createdAt = now;
     }
 
-    static String key(ForgeType forge, String path) {
+    public static String key(ForgeType forge, String path) {
         return forge.name().toLowerCase(Locale.ROOT) + ":" + path;
     }
 

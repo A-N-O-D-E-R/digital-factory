@@ -136,6 +136,27 @@ class GitHubForge implements Forge, IntegrationCheck {
         }
     }
 
+    /**
+     * The repositories of the App's installations on the owners of the registered repositories (an installation
+     * token lists its own repositories; the starter gives one per repository).
+     */
+    @Override
+    public List<String> available() {
+        List<String> paths = new ArrayList<>();
+        repositories.all().stream().filter(r -> r.forge() == ForgeType.GITHUB)
+                .collect(java.util.stream.Collectors.toMap(CodeRepository::owner, r -> r, (a, b) -> a))
+                .values().forEach(r -> {
+                    try {
+                        for (GHRepository repo : app.forRepository(r.owner(), r.name()).getInstallation().listRepositories()) {
+                            paths.add(repo.getFullName());
+                        }
+                    } catch (IOException | RuntimeException e) {
+                        // an owner the App lost: the others are still listed
+                    }
+                });
+        return paths.stream().distinct().sorted().toList();
+    }
+
     @Override
     public BranchState branch(CodeRepository repository, String branch) {
         try {

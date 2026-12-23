@@ -51,4 +51,14 @@ class RepositoryApiTest {
         assertThat(register(admin(), "no-owner")).isEqualTo(400);
         assertThat(register(admin(), "../etc/passwd")).isEqualTo(400);
     }
+
+    @Test
+    void anAdminSeesWhatTheForgesOffer() {
+        com.anode.factory.TestRepository.register(mvc);
+        assertThat(mvc.get().uri("/api/repositories/available").with(com.anode.factory.Users.developer()).exchange()).hasStatus(403);
+        assertThat(mvc.get().uri("/api/repositories/available").with(com.anode.factory.Users.admin()).exchange())
+                .hasStatusOk().bodyJson().isEqualTo("""
+                        [{"forge":"GITHUB","path":"acme/api","registered":true,"error":null},
+                         {"forge":"GITHUB","path":"acme/new-one","registered":false,"error":null}]""");
+    }
 }

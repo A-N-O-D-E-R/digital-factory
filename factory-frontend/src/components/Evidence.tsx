@@ -1,3 +1,4 @@
+import { Markdown } from "./Markdown";
 import { useQuery } from "@tanstack/react-query";
 import { api, type Run, type Schemas } from "../api/client";
 import { splitDiff, type Side } from "../lib/diff";
@@ -70,7 +71,7 @@ function Review({ workOrderId, run }: { workOrderId: string; run: Run }) {
         <span className="font-medium">{run.task}</span>
         <span className={review.verdict === "PASS" ? "text-done" : "text-blocked"}>{review.verdict === "PASS" ? "Validé" : "À revoir"}</span>
       </div>
-      <p className="whitespace-pre-wrap text-muted-foreground">{review.summary}</p>
+      <Markdown text={review.summary} className="text-muted-foreground" />
       {review.comments.map((c, i) => (
         <p key={i} className="text-xs"><span className="font-mono">{c.path}{c.line ? `:${c.line}` : ""}</span> {c.body}</p>
       ))}
@@ -126,7 +127,7 @@ export function Plan({ workOrderId, runs }: { workOrderId: string; runs: Run[] }
       <h2 className="font-medium">Plan</h2>
       {!analysis.valid && <p className="text-blocked">L'analyste juge la demande invalide.</p>}
       {analysis.reproduced === false && <p className="text-blocked">Le bug n'a pas été reproduit.</p>}
-      <p className="whitespace-pre-wrap">{analysis.plan}</p>
+      <Markdown text={analysis.plan} />
       <ul className="list-disc pl-5 text-muted-foreground">
         {analysis.acceptanceCriteria.map((c) => <li key={c}>{c}</li>)}
       </ul>

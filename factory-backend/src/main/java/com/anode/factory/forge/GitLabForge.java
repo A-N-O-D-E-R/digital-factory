@@ -106,6 +106,18 @@ class GitLabForge implements Forge, IntegrationCheck {
         }
     }
 
+    /** The projects the token can push to (Developer at least). */
+    @Override
+    public List<String> available() {
+        try {
+            return gitlab.getProjectApi().getProjects(new org.gitlab4j.api.models.ProjectFilter()
+                            .withMinAccessLevel(AccessLevel.DEVELOPER).withArchived(false), 100)
+                    .first().stream().map(org.gitlab4j.api.models.Project::getPathWithNamespace).sorted().toList();
+        } catch (GitLabApiException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     @Override
     public BranchState branch(CodeRepository repository, String branch) {
         try {

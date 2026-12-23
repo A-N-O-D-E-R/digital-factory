@@ -105,6 +105,11 @@ public class FakeForge implements Forge {
         return branches.getOrDefault(branch, new BranchState(false, null));
     }
 
+    @Override
+    public List<String> available() {
+        return List.of("acme/api", "acme/new-one");
+    }
+
     /** Only "maintainer" may write to the fake repositories. */
     @Override
     public boolean canWrite(CodeRepository repository, String login) {

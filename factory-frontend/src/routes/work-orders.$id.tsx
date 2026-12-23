@@ -9,6 +9,7 @@ import { useCan, useCancel, useCurrentUser, useRetry, useRework, useTimeline, us
 import { ApprovalDecision } from "../components/Approvals";
 import { AgentStateDot } from "../components/AgentStateDot";
 import { Evidence, Plan } from "../components/Evidence";
+import { Markdown } from "../components/Markdown";
 import { agentState, ENDED, STATUS_LABELS } from "../lib/status";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -77,7 +78,7 @@ function WorkOrderPage() {
 
       <section className="flex flex-col gap-2">
         <h2 className="font-medium">Demande</h2>
-        <p className="whitespace-pre-wrap text-muted-foreground">{workOrder.description}</p>
+        <Markdown text={workOrder.description} className="text-muted-foreground" />
       </section>
 
       <Plan workOrderId={workOrder.id} runs={runs} />
@@ -288,7 +289,7 @@ function PrConversation({ id }: { id: string }) {
               {e.kind}{e.author && ` · ${e.author}`}
               {!e.trusted && <span className="text-blocked"> · ignoré : {e.ignoredBecause}</span>}
             </span>
-            {e.body && <span className="whitespace-pre-wrap text-muted-foreground">{e.body}</span>}
+            {e.body && <Markdown text={e.body} className="text-muted-foreground" />}
           </li>
         ))}
       </ol>

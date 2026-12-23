@@ -175,3 +175,23 @@ describe("the work-order list", () => {
     expect(within(screen.getByRole("table")).getByText("Fix docs")).toBeInTheDocument();
   });
 });
+
+describe("settings as a form", () => {
+  it("sets a role's model and skills in the layer, the rest left as it was", async () => {
+    const calls = fakeApi({
+      "GET /api/user": admin, "GET /api/work-orders": [], "GET /api/approvals": [], "GET /api/repositories": [], "GET /api/projects": [],
+      "GET /api/settings": { scope: "global", document: { workflows: { BUG: "bugfix" } }, updatedBy: null, updatedAt: null,
+        effective: { models: { opus: "claude-opus-5-5", haiku: "claude-haiku-5-5" },
+          roles: { default: { model: "opus", maxTurns: 60, effort: "high" }, classifier: { model: "haiku" } }, risk: { highAboveFiles: 20 } } },
+      "GET /api/settings/changes": [],
+    });
+    await renderApp("/admin/settings");
+    fireEvent.change(await screen.findByLabelText("classifier Modèle"), { target: { value: "opus" } });
+    fireEvent.change(screen.getByLabelText("classifier Skills (source:skill, …)"), { target: { value: "team:review" } });
+    fireEvent.change(screen.getByLabelText("Raison"), { target: { value: "better classes" } });
+    fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+    await vi.waitFor(() => expect(calls.find((c) => c.what === "PUT /api/settings")?.body).toEqual({
+      document: { workflows: { BUG: "bugfix" }, roles: { classifier: { model: "opus", skills: ["team:review"] } } },
+      reason: "better classes" }));
+  });
+});

@@ -42,6 +42,11 @@ public interface Forge {
         return null;
     }
 
+    /** The repositories the factory could work on there (paths), for an admin to register; empty when unknown. */
+    default List<String> available() {
+        return List.of();
+    }
+
     /** What became of a branch: whether it exists, and the PR it was merged through (its URL), if one was. */
     record BranchState(boolean exists, String mergedPullRequest) {}
 

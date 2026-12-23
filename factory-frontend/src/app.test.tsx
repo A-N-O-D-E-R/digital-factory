@@ -190,6 +190,7 @@ describe("the factory UI", () => {
     factory.unmount();
 
     await renderApp("/admin/settings");
+    fireEvent.click(await screen.findByRole("tab", { name: "JSON" }));
     fireEvent.change(await screen.findByLabelText("Couche"), { target: { value: '{"roles":{"default":{"effort":"medium"}}}' } });
     fireEvent.change(screen.getByLabelText("Raison"), { target: { value: "moins cher" } });
     fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
