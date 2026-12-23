@@ -294,6 +294,25 @@ Un work order échoué ne se reprend pas : en créer un nouveau, avec une descri
 
 ---
 
+### Actions sur un work order
+
+- **Mettre en pause / Reprendre** : ses runs en file attendent, aucune étape n'avance (les runs en cours finissent).
+- **Relancer** (échoué, bloqué, annulé, PR fermée) : un nouveau work order refait le travail, informé de la fin du
+  précédent et d'un recadrage facultatif ; le précédent reste tel quel, le ticket suit la relance.
+- **Reprendre la main** (bloqué) : un développeur reprend le travail ; l'usine n'agit plus et suit la branche jusqu'à
+  sa fusion (Fusionné) ou sa suppression (Annulé). Une règle d'import peut le faire quand le ticket passe à un statut
+  de reprise.
+- **Réimporter le ticket** : relit le ticket et crée un nouveau work order.
+- **Relever le budget** (admin) : quand le plafond par work order le retient.
+- **Réviser** (barrière) : renvoie le plan avec les consignes du commentaire.
+
+### Projets : plusieurs dépôts
+
+Un work order peut viser un **projet** (Administration > Projets : dépôts étiquetés `lib`, `back`, `front`,
+`transverse`…). Le classifier choisit le périmètre ; s'il ne sait pas, la barrière « Périmètre » demande quels dépôts
+cocher. Tous les dépôts du périmètre sont dans le même bac à sable ; une PR par dépôt modifié, fusionnées dans
+l'ordre `lib` → `back` → `front` → `transverse`. Le work order est fusionné quand toutes ses PR le sont.
+
 ## 9. Après la PR : la conversation de la PR
 
 Une fois la PR ouverte, l'usine la **surveille** jusqu'à sa fusion ou sa fermeture et réagit aux événements de la
@@ -505,6 +524,15 @@ Les évaluations passent des work orders sur des dépôts fixtures par le vrai p
 Les runs d'une évaluation sont facturés et comptent dans les budgets ; une confirmation est demandée.
 
 ---
+
+### 11.10 Projets, skills, MCP
+
+- **Projets** : dépôts d'un projet et leurs étiquettes ; la couche de paramètres du projet se choisit dans Paramètres.
+- **Skills** : sources de skills (URL git, owner/repo GitHub ou dépôt enregistré). Un rôle choisit ses skills dans
+  Paramètres : `roles.<rôle>.skills: ["source:skill"]`.
+- **MCP** : jetons des clients MCP (`/mcp`), en lecture, ou lecture et relance ; révocables.
+- **Workers** : flottes (taille, retrait d'un worker), identifiants Claude (abonnement et clé API, quota de
+  l'abonnement, bascule automatique sur la clé API quand le quota est épuisé).
 
 ## 12. Clavier, palette et thème
 

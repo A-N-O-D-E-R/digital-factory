@@ -18,10 +18,14 @@ import { Route as AdminEvalsRouteImport } from './routes/admin/evals'
 import { Route as AdminFactoryRouteImport } from './routes/admin/factory'
 import { Route as AdminIntakeRouteImport } from './routes/admin/intake'
 import { Route as AdminIntegrationsRouteImport } from './routes/admin/integrations'
+import { Route as AdminMcpRouteImport } from './routes/admin/mcp'
+import { Route as AdminProjectsRouteImport } from './routes/admin/projects'
 import { Route as AdminRepositoriesRouteImport } from './routes/admin/repositories'
 import { Route as AdminRolesRouteImport } from './routes/admin/roles'
 import { Route as AdminSettingsRouteImport } from './routes/admin/settings'
+import { Route as AdminSkillsRouteImport } from './routes/admin/skills'
 import { Route as AdminWorkersRouteImport } from './routes/admin/workers'
+import { Route as WorkOrdersIndexRouteImport } from './routes/work-orders.index'
 import { Route as WorkOrdersIdRouteImport } from './routes/work-orders.$id'
 import { Route as WorkflowsIndexRouteImport } from './routes/workflows/index'
 import { Route as WorkflowsNameRouteImport } from './routes/workflows/$name'
@@ -71,6 +75,16 @@ const AdminIntegrationsRoute = AdminIntegrationsRouteImport.update({
   path: '/integrations',
   getParentRoute: () => AdminRouteRoute,
 } as any)
+const AdminMcpRoute = AdminMcpRouteImport.update({
+  id: '/mcp',
+  path: '/mcp',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
+const AdminProjectsRoute = AdminProjectsRouteImport.update({
+  id: '/projects',
+  path: '/projects',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
 const AdminRepositoriesRoute = AdminRepositoriesRouteImport.update({
   id: '/repositories',
   path: '/repositories',
@@ -86,10 +100,20 @@ const AdminSettingsRoute = AdminSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => AdminRouteRoute,
 } as any)
+const AdminSkillsRoute = AdminSkillsRouteImport.update({
+  id: '/skills',
+  path: '/skills',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
 const AdminWorkersRoute = AdminWorkersRouteImport.update({
   id: '/workers',
   path: '/workers',
   getParentRoute: () => AdminRouteRoute,
+} as any)
+const WorkOrdersIndexRoute = WorkOrdersIndexRouteImport.update({
+  id: '/work-orders/',
+  path: '/work-orders/',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const WorkOrdersIdRoute = WorkOrdersIdRouteImport.update({
   id: '/work-orders/$id',
@@ -117,12 +141,16 @@ export interface FileRoutesByFullPath {
   '/admin/factory': typeof AdminFactoryRoute
   '/admin/intake': typeof AdminIntakeRoute
   '/admin/integrations': typeof AdminIntegrationsRoute
+  '/admin/mcp': typeof AdminMcpRoute
+  '/admin/projects': typeof AdminProjectsRoute
   '/admin/repositories': typeof AdminRepositoriesRoute
   '/admin/roles': typeof AdminRolesRoute
   '/admin/settings': typeof AdminSettingsRoute
+  '/admin/skills': typeof AdminSkillsRoute
   '/admin/workers': typeof AdminWorkersRoute
   '/work-orders/$id': typeof WorkOrdersIdRoute
   '/workflows/$name': typeof WorkflowsNameRoute
+  '/work-orders/': typeof WorkOrdersIndexRoute
   '/workflows/': typeof WorkflowsIndexRoute
 }
 export interface FileRoutesByTo {
@@ -135,12 +163,16 @@ export interface FileRoutesByTo {
   '/admin/factory': typeof AdminFactoryRoute
   '/admin/intake': typeof AdminIntakeRoute
   '/admin/integrations': typeof AdminIntegrationsRoute
+  '/admin/mcp': typeof AdminMcpRoute
+  '/admin/projects': typeof AdminProjectsRoute
   '/admin/repositories': typeof AdminRepositoriesRoute
   '/admin/roles': typeof AdminRolesRoute
   '/admin/settings': typeof AdminSettingsRoute
+  '/admin/skills': typeof AdminSkillsRoute
   '/admin/workers': typeof AdminWorkersRoute
   '/work-orders/$id': typeof WorkOrdersIdRoute
   '/workflows/$name': typeof WorkflowsNameRoute
+  '/work-orders': typeof WorkOrdersIndexRoute
   '/workflows': typeof WorkflowsIndexRoute
 }
 export interface FileRoutesById {
@@ -154,12 +186,16 @@ export interface FileRoutesById {
   '/admin/factory': typeof AdminFactoryRoute
   '/admin/intake': typeof AdminIntakeRoute
   '/admin/integrations': typeof AdminIntegrationsRoute
+  '/admin/mcp': typeof AdminMcpRoute
+  '/admin/projects': typeof AdminProjectsRoute
   '/admin/repositories': typeof AdminRepositoriesRoute
   '/admin/roles': typeof AdminRolesRoute
   '/admin/settings': typeof AdminSettingsRoute
+  '/admin/skills': typeof AdminSkillsRoute
   '/admin/workers': typeof AdminWorkersRoute
   '/work-orders/$id': typeof WorkOrdersIdRoute
   '/workflows/$name': typeof WorkflowsNameRoute
+  '/work-orders/': typeof WorkOrdersIndexRoute
   '/workflows/': typeof WorkflowsIndexRoute
 }
 export interface FileRouteTypes {
@@ -174,12 +210,16 @@ export interface FileRouteTypes {
     | '/admin/factory'
     | '/admin/intake'
     | '/admin/integrations'
+    | '/admin/mcp'
+    | '/admin/projects'
     | '/admin/repositories'
     | '/admin/roles'
     | '/admin/settings'
+    | '/admin/skills'
     | '/admin/workers'
     | '/work-orders/$id'
     | '/workflows/$name'
+    | '/work-orders/'
     | '/workflows/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -192,12 +232,16 @@ export interface FileRouteTypes {
     | '/admin/factory'
     | '/admin/intake'
     | '/admin/integrations'
+    | '/admin/mcp'
+    | '/admin/projects'
     | '/admin/repositories'
     | '/admin/roles'
     | '/admin/settings'
+    | '/admin/skills'
     | '/admin/workers'
     | '/work-orders/$id'
     | '/workflows/$name'
+    | '/work-orders'
     | '/workflows'
   id:
     | '__root__'
@@ -210,12 +254,16 @@ export interface FileRouteTypes {
     | '/admin/factory'
     | '/admin/intake'
     | '/admin/integrations'
+    | '/admin/mcp'
+    | '/admin/projects'
     | '/admin/repositories'
     | '/admin/roles'
     | '/admin/settings'
+    | '/admin/skills'
     | '/admin/workers'
     | '/work-orders/$id'
     | '/workflows/$name'
+    | '/work-orders/'
     | '/workflows/'
   fileRoutesById: FileRoutesById
 }
@@ -226,6 +274,7 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   WorkOrdersIdRoute: typeof WorkOrdersIdRoute
   WorkflowsNameRoute: typeof WorkflowsNameRoute
+  WorkOrdersIndexRoute: typeof WorkOrdersIndexRoute
   WorkflowsIndexRoute: typeof WorkflowsIndexRoute
 }
 
@@ -294,6 +343,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminIntegrationsRouteImport
       parentRoute: typeof AdminRouteRoute
     }
+    '/admin/mcp': {
+      id: '/admin/mcp'
+      path: '/mcp'
+      fullPath: '/admin/mcp'
+      preLoaderRoute: typeof AdminMcpRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
+    '/admin/projects': {
+      id: '/admin/projects'
+      path: '/projects'
+      fullPath: '/admin/projects'
+      preLoaderRoute: typeof AdminProjectsRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
     '/admin/repositories': {
       id: '/admin/repositories'
       path: '/repositories'
@@ -315,12 +378,26 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminSettingsRouteImport
       parentRoute: typeof AdminRouteRoute
     }
+    '/admin/skills': {
+      id: '/admin/skills'
+      path: '/skills'
+      fullPath: '/admin/skills'
+      preLoaderRoute: typeof AdminSkillsRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
     '/admin/workers': {
       id: '/admin/workers'
       path: '/workers'
       fullPath: '/admin/workers'
       preLoaderRoute: typeof AdminWorkersRouteImport
       parentRoute: typeof AdminRouteRoute
+    }
+    '/work-orders/': {
+      id: '/work-orders/'
+      path: '/work-orders'
+      fullPath: '/work-orders/'
+      preLoaderRoute: typeof WorkOrdersIndexRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/work-orders/$id': {
       id: '/work-orders/$id'
@@ -352,9 +429,12 @@ interface AdminRouteRouteChildren {
   AdminFactoryRoute: typeof AdminFactoryRoute
   AdminIntakeRoute: typeof AdminIntakeRoute
   AdminIntegrationsRoute: typeof AdminIntegrationsRoute
+  AdminMcpRoute: typeof AdminMcpRoute
+  AdminProjectsRoute: typeof AdminProjectsRoute
   AdminRepositoriesRoute: typeof AdminRepositoriesRoute
   AdminRolesRoute: typeof AdminRolesRoute
   AdminSettingsRoute: typeof AdminSettingsRoute
+  AdminSkillsRoute: typeof AdminSkillsRoute
   AdminWorkersRoute: typeof AdminWorkersRoute
 }
 
@@ -364,9 +444,12 @@ const AdminRouteRouteChildren: AdminRouteRouteChildren = {
   AdminFactoryRoute: AdminFactoryRoute,
   AdminIntakeRoute: AdminIntakeRoute,
   AdminIntegrationsRoute: AdminIntegrationsRoute,
+  AdminMcpRoute: AdminMcpRoute,
+  AdminProjectsRoute: AdminProjectsRoute,
   AdminRepositoriesRoute: AdminRepositoriesRoute,
   AdminRolesRoute: AdminRolesRoute,
   AdminSettingsRoute: AdminSettingsRoute,
+  AdminSkillsRoute: AdminSkillsRoute,
   AdminWorkersRoute: AdminWorkersRoute,
 }
 
@@ -381,6 +464,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   WorkOrdersIdRoute: WorkOrdersIdRoute,
   WorkflowsNameRoute: WorkflowsNameRoute,
+  WorkOrdersIndexRoute: WorkOrdersIndexRoute,
   WorkflowsIndexRoute: WorkflowsIndexRoute,
 }
 export const routeTree = rootRouteImport

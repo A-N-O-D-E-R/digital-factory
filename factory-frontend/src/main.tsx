@@ -5,6 +5,9 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { routeTree } from "./routeTree.gen";
 
+// the theme chosen last (lib/theme.ts), before the first paint
+document.documentElement.classList.toggle("dark", localStorage.getItem("theme") === "dark");
+
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1 } } });
 const router = createRouter({ routeTree, context: { queryClient } });
 

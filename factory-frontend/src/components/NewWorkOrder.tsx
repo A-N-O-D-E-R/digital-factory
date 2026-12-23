@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { api, type Schemas } from "../api/client";
-import { useCan, useCreateWorkOrder } from "../api/queries";
+import { useCan, useCreateWorkOrder, useProjects } from "../api/queries";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -19,6 +19,8 @@ export function NewWorkOrder({ initiallyOpen = false }: { initiallyOpen?: boolea
     queryFn: () => api.get("repositories").json<Schemas["RepositoryView"][]>(),
     enabled: open,
   });
+  const projects = useProjects();
+  const [target, setTarget] = useState<"repository" | "project">("repository");
   const create = useCreateWorkOrder();
   const navigate = useNavigate();
   if (!can) {
@@ -27,8 +29,9 @@ export function NewWorkOrder({ initiallyOpen = false }: { initiallyOpen?: boolea
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
+    const where = target === "project" ? { project: String(form.get("project")) } : { repository: String(form.get("repository")) };
     create.mutate(
-      { repository: String(form.get("repository")), title: String(form.get("title")), description: String(form.get("description")) },
+      { ...where, title: String(form.get("title")), description: String(form.get("description")) },
       { onSuccess: (w) => { setOpen(false); void navigate({ to: "/work-orders/$id", params: { id: w.id } }); } },
     );
   };
@@ -39,11 +42,27 @@ export function NewWorkOrder({ initiallyOpen = false }: { initiallyOpen?: boolea
         <DialogContent>
           <DialogHeader><DialogTitle>Nouveau work order</DialogTitle></DialogHeader>
           <form onSubmit={submit} aria-label="Nouveau work order" className="flex flex-col gap-3">
-            <Label className="flex-col items-start">Dépôt
-              <NativeSelect name="repository" required className="w-full">
-                {repositories.data?.filter((r) => r.active).map((r) => <option key={r.key}>{r.key}</option>)}
-              </NativeSelect>
-            </Label>
+            {(projects.data?.length ?? 0) > 0 && (
+              <fieldset aria-label="Cible" className="flex gap-4 text-sm">
+                <label className="flex items-center gap-1"><input type="radio" checked={target === "repository"}
+                  onChange={() => setTarget("repository")} /> Un dépôt</label>
+                <label className="flex items-center gap-1"><input type="radio" checked={target === "project"}
+                  onChange={() => setTarget("project")} /> Un projet (plusieurs dépôts)</label>
+              </fieldset>
+            )}
+            {target === "repository" ? (
+              <Label className="flex-col items-start">Dépôt
+                <NativeSelect name="repository" required className="w-full">
+                  {repositories.data?.filter((r) => r.active).map((r) => <option key={r.key}>{r.key}</option>)}
+                </NativeSelect>
+              </Label>
+            ) : (
+              <Label className="flex-col items-start">Projet
+                <NativeSelect name="project" required className="w-full">
+                  {projects.data?.map((p) => <option key={p.key} value={p.key}>{p.name}</option>)}
+                </NativeSelect>
+              </Label>
+            )}
             <Label className="flex-col items-start">Titre
               <Input name="title" required maxLength={300} />
             </Label>

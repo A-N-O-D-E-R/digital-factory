@@ -31,6 +31,7 @@ export const STATUS_LABELS: Record<WorkOrder["status"], string> = {
   CANCELLED: "Annulé",
   MERGED: "Fusionné",
   CLOSED: "PR fermée",
+  HUMAN_TAKEOVER: "Repris par un humain",
 };
 
 export const STATE_LABELS: Record<AgentState, string> = {
@@ -42,4 +43,7 @@ export const STATE_LABELS: Record<AgentState, string> = {
   idle: "Inactif",
 };
 
-export const GATE_LABELS: Record<string, string> = { plan: "Plan", final: "PR finale" };
+export const GATE_LABELS: Record<string, string> = { plan: "Plan", final: "PR finale", scope: "Périmètre" };
+
+/** Statuses where the factory no longer acts on the work order. */
+export const ENDED = ["DONE", "BLOCKED", "FAILED", "CANCELLED", "MERGED", "CLOSED", "HUMAN_TAKEOVER"];

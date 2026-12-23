@@ -16,9 +16,11 @@ export const Route = createFileRoute("/admin/settings")({ component: Settings })
  * every change recorded and restorable. Work orders keep the settings they were created with.
  */
 function Settings() {
-  const [repository, setRepository] = useState("");
-  const searchParams = repository ? { repository } : {};
-  const key = ["settings", repository] as const;
+  const [scope, setScope] = useState("");
+  const searchParams: Record<string, string> = !scope ? {} : scope.startsWith("project:")
+    ? { project: scope.slice("project:".length) } : { repository: scope };
+  const key = ["settings", scope] as const;
+  const projects = useQuery({ queryKey: ["projects"], queryFn: () => api.get("projects").json<Schemas["ProjectView"][]>() }).data;
   const layer = useQuery({ queryKey: key, queryFn: () => api.get("settings", { searchParams }).json<Schemas["Layer"]>() }).data;
   const changes = useQuery({ queryKey: [...key, "changes"], queryFn: () => api.get("settings/changes", { searchParams }).json<Schemas["ChangeView"][]>() }).data;
   const repositories = useQuery({ queryKey: ["repositories"], queryFn: () => api.get("repositories").json<Schemas["RepositoryView"][]>() }).data;
@@ -26,11 +28,12 @@ function Settings() {
   const restore = useAdminChange(key, (id: string) => api.post(`settings/changes/${id}/restore`, { json: { reason: "restauration" } }), "Version restaurée");
   return (
     <section className="flex flex-col gap-4">
-      <NativeSelect size="sm" aria-label="Portée" value={repository} onChange={(e) => setRepository(e.target.value)} className="w-fit">
+      <NativeSelect size="sm" aria-label="Portée" value={scope} onChange={(e) => setScope(e.target.value)} className="w-fit">
         <option value="">Global</option>
+        {projects?.map((p) => <option key={p.key} value={`project:${p.key}`}>Projet {p.name}</option>)}
         {repositories?.map((r) => <option key={r.key} value={r.key}>{r.key}</option>)}
       </NativeSelect>
-      {layer && <LayerEditor key={`${repository}-${layer.updatedAt}`} layer={layer} save={(document, reason) => save.mutate({ document, reason })} />}
+      {layer && <LayerEditor key={`${scope}-${layer.updatedAt}`} layer={layer} save={(document, reason) => save.mutate({ document, reason })} />}
       <h2 className="font-medium">Historique</h2>
       <ul className="flex flex-col divide-y rounded-lg border text-xs">
         {changes?.map((c) => (

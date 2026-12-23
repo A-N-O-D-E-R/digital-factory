@@ -223,7 +223,7 @@ describe("the factory UI", () => {
     const calls = fakeApi({
       "GET /api/user": { name: "ada", roles: ["ADMIN"], permissions: ["work-order:read", "settings:write"] },
       "GET /api/work-orders": [], "GET /api/approvals": [], "GET /api/repositories": [],
-      "GET /api/intake-rules": [], "GET /api/tickets": [],
+      "GET /api/intake-rules": [], "GET /api/tickets": [], "GET /api/projects": [],
     });
     const page = await renderApp("/admin/repositories");
     fireEvent.change(await screen.findByLabelText("Chemin"), { target: { value: "acme/api" } });
@@ -233,14 +233,23 @@ describe("the factory UI", () => {
         testReports: "**/target/surefire-reports/*.xml", sandboxImage: "factory-sandbox" } }));
     page.unmount();
 
+    const intake = fakeApi({
+      "GET /api/user": { name: "ada", roles: ["ADMIN"], permissions: ["work-order:read", "settings:write"] },
+      "GET /api/work-orders": [], "GET /api/approvals": [], "GET /api/intake-rules": [], "GET /api/tickets": [],
+      "GET /api/repositories": [{ key: "github:acme/api", active: true }],
+      "GET /api/projects": [{ key: "shop", name: "Shop", repositories: [] }],
+    });
     await renderApp("/admin/intake");
     const rule = await screen.findByRole("form", { name: "Nouvelle règle" });
-    for (const [label, value] of [["Nom", "docs"], ["Projet", "acme/api"], ["Filtre", "factory-docs"], ["Dépôt cible", "github:acme/api"]]) {
+    await within(rule).findByRole("option", { name: "Projet Shop" });
+    for (const [label, value] of [["Nom", "docs"], ["Projet", "acme/api"], ["Filtre", "factory-docs"], ["Cible", "project:shop"],
+      ["Coupe-circuit (échecs)", "3"], ["File d'epics", "OPS-1, OPS-7"]]) {
       fireEvent.change(within(rule).getByLabelText(label), { target: { value } });
     }
     fireEvent.click(within(rule).getByRole("button", { name: "Créer la règle" }));
-    await vi.waitFor(() => expect(calls.find((c) => c.what === "POST /api/intake-rules")?.body).toEqual({
-      name: "docs", source: "github", project: "acme/api", filter: "factory-docs", repository: "github:acme/api", maxRead: 50, maxCreated: 5 }));
+    await vi.waitFor(() => expect(intake.find((c) => c.what === "POST /api/intake-rules")?.body).toEqual({
+      name: "docs", source: "github", project: "acme/api", filter: "factory-docs", targetProject: "shop", maxRead: 50, maxCreated: 5,
+      dependenciesEnabled: true, resolvedStatuses: [], epics: ["OPS-1", "OPS-7"], handoverStatuses: [], maxFailures: 3 }));
   });
 
   it("moves around from the keyboard and groups the board by step", async () => {

@@ -1,22 +1,23 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
 import { Fragment, useState } from "react";
 import { useLiveEvents } from "../api/live";
 import { useQuery } from "@tanstack/react-query";
 import { api, type Run, type Schemas, type TimelineEvent } from "../api/client";
-import { useCan, useCancel, useRework, useTimeline, useWorkOrder } from "../api/queries";
+import { useCan, useCancel, useCurrentUser, useRetry, useRework, useTimeline, useWorkOrder, useWorkOrderAction } from "../api/queries";
 import { ApprovalDecision } from "../components/Approvals";
 import { AgentStateDot } from "../components/AgentStateDot";
 import { Evidence, Plan } from "../components/Evidence";
-import { agentState, STATUS_LABELS } from "../lib/status";
+import { agentState, ENDED, STATUS_LABELS } from "../lib/status";
+import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
 
 export const Route = createFileRoute("/work-orders/$id")({ component: WorkOrderPage });
 
-const TERMINAL = ["DONE", "BLOCKED", "FAILED", "CANCELLED", "MERGED", "CLOSED"];
+const RETRYABLE = ["FAILED", "BLOCKED", "CANCELLED", "CLOSED"];
 
 function WorkOrderPage() {
   const { id } = Route.useParams();
@@ -26,7 +27,7 @@ function WorkOrderPage() {
   if (!detail.data) {
     return <div className="p-6 text-muted-foreground">{detail.isError ? "Work order introuvable." : "Chargement…"}</div>;
   }
-  const { workOrder, runs, approvals, costUsd } = detail.data;
+  const { workOrder, runs, approvals, costUsd, budgetUsd, budgetRaised, repositories } = detail.data;
   const pending = approvals.filter((a) => a.decision === "PENDING");
   return (
     <div className="flex max-w-5xl flex-col gap-6 p-6">
@@ -38,14 +39,39 @@ function WorkOrderPage() {
         <p className="text-muted-foreground">
           {STATUS_LABELS[workOrder.status]}
           {workOrder.currentStep && ` · étape ${workOrder.currentStep} (passage ${workOrder.currentVisit})`}
-          {" · "}{workOrder.repository} · workflow {workOrder.workflow} v{workOrder.workflowVersion}
-          {" · "}{formatUsd(costUsd)}
+          {" · "}{workOrder.project ? `projet ${workOrder.project}` : workOrder.repository} · workflow {workOrder.workflow} v{workOrder.workflowVersion}
+          {" · "}{formatUsd(costUsd)}{budgetUsd != null && ` sur ${formatUsd(budgetUsd)}${budgetRaised ? " (relevé)" : ""}`}
         </p>
+        {workOrder.retryOf && (
+          <p className="text-muted-foreground">Nouvelle tentative de{" "}
+            <Link to="/work-orders/$id" params={{ id: workOrder.retryOf }} className="underline">{workOrder.retryOf.slice(0, 8)}</Link>
+          </p>
+        )}
         {(workOrder.outcomeReason || workOrder.pauseReason) && (
           <p className="text-muted-foreground">{workOrder.pauseReason ?? workOrder.outcomeReason}</p>
         )}
-        <Actions id={workOrder.id} status={workOrder.status} />
+        <Actions id={workOrder.id} status={workOrder.status} paused={workOrder.pauseReason?.startsWith("work order paused") ?? false}
+                 budgetHeld={workOrder.pauseReason?.includes("budget") ?? false} budgetUsd={budgetUsd ?? null} />
       </header>
+
+      {(repositories ?? []).length > 0 && (
+        <section className="flex flex-col gap-2">
+          <h2 className="font-medium">Dépôts</h2>
+          <ul aria-label="Dépôts du work order" className="flex flex-col divide-y rounded-lg border text-xs">
+            {(repositories ?? []).map((r) => (
+              <li key={r.repository} className="flex items-center gap-3 p-2">
+                <span className="font-mono">{r.repository}</span>
+                {r.tags.map((t) => <span key={t} className="rounded border px-1">{t}</span>)}
+                <span className="ml-auto text-muted-foreground">
+                  {r.prUrl ? <a href={r.prUrl} target="_blank" rel="noreferrer" className="underline">PR #{r.prNumber}</a> : "pas de PR"}
+                  {r.checksPassed != null && ` · checks ${r.checksPassed ? "verts" : "rouges"}`}
+                  {r.mergedAt && " · fusionnée"}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {pending.map((approval) => <ApprovalDecision key={approval.id} approval={approval} />)}
 
@@ -86,19 +112,57 @@ function WorkOrderPage() {
   );
 }
 
-function Actions({ id, status }: { id: string; status: string }) {
+function Actions({ id, status, paused, budgetHeld, budgetUsd }:
+  { id: string; status: string; paused: boolean; budgetHeld: boolean; budgetUsd: number | null }) {
   const can = useCan("work-order:write");
+  const admin = useCurrentUser().data?.roles.includes("ADMIN") ?? false;
   const cancel = useCancel();
   const rework = useRework();
+  const retry = useRetry();
+  const action = useWorkOrderAction("Fait");
+  const navigate = useNavigate();
   const [instructions, setInstructions] = useState("");
+  const [context, setContext] = useState("");
+  const [budget, setBudget] = useState("");
   if (!can) {
     return null;
   }
+  const active = !ENDED.includes(status);
   return (
     <div className="mt-2 flex flex-col gap-2">
-      {!TERMINAL.includes(status) && (
-        <Button variant="outline" onClick={() => cancel.mutate(id)} disabled={cancel.isPending}
-                className="w-fit">Annuler</Button>
+      <div className="flex flex-wrap gap-2">
+        {active && (
+          <Button variant="outline" onClick={() => confirm("Annuler ce work order ?") && cancel.mutate(id)} disabled={cancel.isPending}
+                  className="w-fit">Annuler</Button>
+        )}
+        {active && (
+          <Button variant="outline" onClick={() => action.mutate({ id, action: paused ? "resume" : "pause" })}
+                  disabled={action.isPending}>{paused ? "Reprendre" : "Mettre en pause"}</Button>
+        )}
+        {status === "BLOCKED" && (
+          <Button variant="outline" onClick={() => confirm("Reprendre ce travail vous-même ? L'usine n'agira plus, elle suivra sa branche.")
+                    && action.mutate({ id, action: "takeover" })}>Reprendre la main</Button>
+        )}
+        <Button variant="outline" onClick={() => confirm("Réimporter le ticket ? Un nouveau work order est créé.")
+                  && action.mutate({ id, action: "reimport" })}>Réimporter le ticket</Button>
+      </div>
+      {admin && active && budgetHeld && (
+        <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); action.mutate({ id, action: "budget", json: { usd: Number(budget) } }); }}>
+          <Input aria-label="Nouveau budget (USD)" type="number" min={0.01} step={0.01} required value={budget}
+                 onChange={(e) => setBudget(e.target.value)} placeholder={budgetUsd == null ? "USD" : `plus de ${budgetUsd} USD`} className="w-40" />
+          <Button type="submit" variant="outline" disabled={action.isPending}>Relever le budget</Button>
+        </form>
+      )}
+      {RETRYABLE.includes(status) && (
+        <form className="flex flex-col gap-2" onSubmit={(e) => {
+          e.preventDefault();
+          retry.mutate({ id, context: context || undefined },
+            { onSuccess: (w) => void navigate({ to: "/work-orders/$id", params: { id: (w as { id: string }).id } }) });
+        }}>
+          <Textarea aria-label="Recadrage de la nouvelle tentative" value={context} onChange={(e) => setContext(e.target.value)}
+                    placeholder="Recadrage pour la nouvelle tentative (facultatif)" className="min-h-16" />
+          <Button type="submit" variant="outline" disabled={retry.isPending} className="w-fit">Relancer</Button>
+        </form>
       )}
       {status === "BLOCKED" && (
         <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); rework.mutate({ id, instructions }); }}>

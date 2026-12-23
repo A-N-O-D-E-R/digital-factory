@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { GitBranch, Inbox, LayoutGrid, PanelLeftClose, PanelLeftOpen, Settings } from "lucide-react";
+import { GitBranch, Inbox, LayoutGrid, List, LogOut, Moon, PanelLeftClose, PanelLeftOpen, Settings, Sun } from "lucide-react";
+import { logout, toggleTheme } from "../lib/theme";
 import { useCurrentUser, usePendingApprovals, useWorkOrders } from "../api/queries";
 import { agentState } from "../lib/status";
 import { AgentStateDot } from "./AgentStateDot";
@@ -23,6 +24,7 @@ export function Sidebar() {
     return !c;
   });
   const hide = collapsed ? "hidden" : "";
+  const [dark, setDark] = useState(() => document.documentElement.classList.contains("dark"));
   return (
     <nav aria-label="Work orders" className={`brand-gradient flex shrink-0 flex-col text-white transition-[width] ${collapsed ? "w-14" : "w-72"}`}>
       <Link to="/" className="flex flex-col items-center gap-1 p-3">
@@ -32,6 +34,9 @@ export function Sidebar() {
       <div className="flex flex-col gap-0.5 p-2">
         <Link to="/" title="Tableau" className={`flex items-center gap-2 rounded-md px-2 py-1.5 ${collapsed ? "justify-center" : ""} hover:bg-white/10 [&.active]:bg-white/30 [&.active]:font-semibold`}>
           <LayoutGrid className="size-4" /> <span className={hide}>Tableau</span>
+        </Link>
+        <Link to="/work-orders" title="Work orders" className={`flex items-center gap-2 rounded-md px-2 py-1.5 ${collapsed ? "justify-center" : ""} hover:bg-white/10 [&.active]:bg-white/30 [&.active]:font-semibold`}>
+          <List className="size-4" /> <span className={hide}>Work orders</span>
         </Link>
         <Link to="/approvals" title="Approbations" className={`flex items-center gap-2 rounded-md px-2 py-1.5 ${collapsed ? "justify-center" : ""} hover:bg-white/10 [&.active]:bg-white/30 [&.active]:font-semibold`}>
           <Inbox className="size-4" /> <span className={hide}>Approbations</span>
@@ -61,6 +66,14 @@ export function Sidebar() {
         )}
         <span className={`truncate px-1 text-xs text-white/80 ${hide}`}>{user?.name}</span>
         <span className={`ml-auto text-xs text-white/80 ${hide}`}><kbd>Ctrl</kbd>+<kbd>K</kbd></span>
+        <Button variant="ghost" size="icon-sm" onClick={() => setDark(toggleTheme())} aria-label={dark ? "Thème clair" : "Thème sombre"}
+                title={dark ? "Thème clair" : "Thème sombre"} className="hover:bg-white/10">
+          {dark ? <Sun className="size-4" /> : <Moon className="size-4" />}
+        </Button>
+        <Button variant="ghost" size="icon-sm" onClick={() => void logout()} aria-label="Se déconnecter" title="Se déconnecter"
+                className="hover:bg-white/10">
+          <LogOut className="size-4" />
+        </Button>
         <Button variant="ghost" size="icon-sm" onClick={toggle} aria-label={collapsed ? "Déplier la barre latérale" : "Replier la barre latérale"}
                 title={collapsed ? "Déplier" : "Replier"} className="hover:bg-white/10">
           {collapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}

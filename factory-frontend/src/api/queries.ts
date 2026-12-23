@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { api, type Approval, type CurrentUser, type Detail, errorMessage, type TimelineEvent, type WorkOrder } from "./client";
+import { api, type Approval, type CurrentUser, type Detail, errorMessage, type Schemas, type TimelineEvent, type WorkOrder } from "./client";
 
 /** One hook per endpoint; live events invalidate these keys (see live.ts). */
 export const keys = {
@@ -47,7 +47,7 @@ export function useChange<T, R = unknown>(run: (input: T) => Promise<R>, done: s
 
 export const useDecide = () =>
   useChange(
-    ({ workOrderId, approvalId, decision, comment }: { workOrderId: string; approvalId: string; decision: "APPROVED" | "REJECTED"; comment?: string }) =>
+    ({ workOrderId, approvalId, decision, comment }: { workOrderId: string; approvalId: string; decision: "APPROVED" | "REJECTED" | "REVISION"; comment?: string }) =>
       api.post(`work-orders/${workOrderId}/approvals/${approvalId}`, { json: { decision, comment } }),
     "Décision enregistrée",
   );
@@ -62,9 +62,21 @@ export const useRework = () =>
     "Reprise lancée",
   );
 
+/** A plain action on a work order (pause, resume, takeover...), by its path. */
+export const useWorkOrderAction = (done: string) =>
+  useChange(({ id, action, json }: { id: string; action: string; json?: unknown }) =>
+    api.post(`work-orders/${id}/${action}`, json === undefined ? {} : { json }).json<unknown>().catch(() => undefined), done);
+
+export const useRetry = () =>
+  useChange(({ id, context }: { id: string; context?: string }) =>
+    api.post(`work-orders/${id}/retry`, { json: { context } }).json<WorkOrder>(), "Nouvelle tentative lancée");
+
+export const useProjects = () =>
+  useQuery({ queryKey: ["projects"], queryFn: () => api.get("projects").json<Schemas["ProjectView"][]>() });
+
 export const useCreateWorkOrder = () =>
   useChange(
-    (input: { repository: string; title: string; description: string; workflow?: string }) =>
+    (input: { repository?: string; project?: string; title: string; description: string; workflow?: string }) =>
       api.post("work-orders", { json: input }).json<WorkOrder>(),
     "Work order créé",
   );

@@ -13,5 +13,7 @@ export default defineConfig({
   server: {
     proxy: Object.fromEntries(["/api", "/oauth2", "/login/oauth2", "/logout"].map((path) => [path, backend])),
   },
-  test: { environment: "jsdom", setupFiles: ["./src/test-setup.ts"], include: ["src/**/*.test.{ts,tsx}"] },
+  test: { environment: "jsdom", setupFiles: ["./src/test-setup.ts"], include: ["src/**/*.test.{ts,tsx}"],
+    // the first render of each file loads its code-split routes: slow when files run in parallel
+    testTimeout: 20_000 },
 });

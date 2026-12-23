@@ -8,7 +8,9 @@ Usine logicielle autonome : du ticket à la PR, avec preuves produites par l'usi
 
 ## Modules
 
-- `factory-backend` — plan de contrôle (Spring Boot 4.1, Java 25) ; sert aussi l'interface.
+- `factory-backend` — plan de contrôle (Spring Boot 4.1, Java 25) ; sert aussi l'interface. Infrastructure derrière
+  des interfaces : flottes de workers (`FleetProvider` : Docker, statique), notifications (`Notifier` : log, webhook,
+  Teams, Slack) ; serveur MCP sur `/mcp`.
 - `factory-worker` — réclame les runs et les exécute dans des conteneurs sandbox.
 - `factory-sandbox` — image des sandbox et runner des agents (Claude Agent SDK) ; `egress/` : le proxy de sortie.
 - `factory-frontend` — interface (React 19, Vite, TanStack, Tailwind v4, shadcn/ui) ; pnpm, Node 22.22+.

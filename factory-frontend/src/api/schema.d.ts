@@ -52,7 +52,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/intake-rules/{id}": {
+    "/api/projects/{key}": {
         parameters: {
             query?: never;
             header?: never;
@@ -61,6 +61,38 @@ export interface paths {
         };
         get?: never;
         put: operations["update_2"];
+        post?: never;
+        delete: operations["delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/intake-rules/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["update_3"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fleets/{fleet}/capacity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["capacity"];
         post?: never;
         delete?: never;
         options?: never;
@@ -126,6 +158,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["receive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mcp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["stream"];
+        put?: never;
+        post: operations["post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -324,6 +372,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workers/{id}/retire": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["retire"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workers/{id}/drain": {
         parameters: {
             query?: never;
@@ -356,6 +420,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/work-orders/{id}/takeover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["takeOver"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/work-orders/{id}/scope": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["scope"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/work-orders/{id}/rework": {
         parameters: {
             query?: never;
@@ -372,6 +468,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/work-orders/{id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["retry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/work-orders/{id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["resume"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/work-orders/{id}/reimport": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reimport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/work-orders/{id}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["pause"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/work-orders/{id}/cancel": {
         parameters: {
             query?: never;
@@ -382,6 +542,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/work-orders/{id}/budget": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["budget"];
         delete?: never;
         options?: never;
         head?: never;
@@ -420,6 +596,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/skill-sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["all_3"];
+        put?: never;
+        post: operations["create_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/skill-sources/{name}/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["refresh"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/settings/changes/{id}/restore": {
         parameters: {
             query?: never;
@@ -436,6 +644,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["all_4"];
+        put?: never;
+        post: operations["create_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mcp-tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["all_5"];
+        put?: never;
+        post: operations["issue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/intake-rules": {
         parameters: {
             query?: never;
@@ -445,7 +685,7 @@ export interface paths {
         };
         get: operations["rules"];
         put?: never;
-        post: operations["create_1"];
+        post: operations["create_3"];
         delete?: never;
         options?: never;
         head?: never;
@@ -477,7 +717,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["resume"];
+        post: operations["resume_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -493,7 +733,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["pause"];
+        post: operations["pause_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -507,7 +747,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["all_3"];
+        get: operations["all_6"];
         put?: never;
         post: operations["start"];
         delete?: never;
@@ -532,6 +772,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/claude-credential/quota": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["probe"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/claude-credential/billing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["billing"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/agent-roles": {
         parameters: {
             query?: never;
@@ -539,9 +811,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["all_4"];
+        get: operations["all_7"];
         put?: never;
-        post: operations["create_2"];
+        post: operations["create_4"];
         delete?: never;
         options?: never;
         head?: never;
@@ -558,6 +830,22 @@ export interface paths {
         get: operations["history_1"];
         put?: never;
         post: operations["publish_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/internal/runs/{runId}/skills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["skills"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -772,6 +1060,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/fleets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["all_8"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/events": {
         parameters: {
             query?: never;
@@ -779,7 +1083,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["all_5"];
+        get: operations["all_9"];
         put?: never;
         post?: never;
         delete?: never;
@@ -811,7 +1115,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["all_6"];
+        get: operations["all_10"];
         put?: never;
         post?: never;
         delete?: never;
@@ -884,6 +1188,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/skill-sources/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["delete_1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/mcp-tokens/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["revoke_1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -914,18 +1250,46 @@ export interface components {
             sandboxImage: string;
             active: boolean;
         };
+        Member: {
+            repository: string;
+            tags: string[];
+        };
+        ProjectRequest: {
+            key: string;
+            name: string;
+            description: string;
+            repositories: components["schemas"]["Member"][];
+        };
+        ProjectView: {
+            key: string;
+            name: string;
+            description: string;
+            repositories: components["schemas"]["Member"][];
+            createdBy: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
         RuleRequest: {
             name?: string;
             source: string;
             project?: string;
             filter?: string;
-            repository: string;
+            repository?: string;
             workflow?: string;
             /** Format: int32 */
             maxRead?: number;
             /** Format: int32 */
             maxCreated?: number;
             enabled?: boolean;
+            dependenciesEnabled?: boolean;
+            dependencyLinkTypes?: string[];
+            resolvedStatuses?: string[];
+            /** Format: int32 */
+            maxFailures?: number;
+            epics?: string[];
+            currentEpic?: string;
+            handoverStatuses?: string[];
+            targetProject?: string;
         };
         RuleView: {
             /** Format: uuid */
@@ -941,6 +1305,16 @@ export interface components {
             /** Format: int32 */
             maxCreated: number;
             enabled: boolean;
+            dependenciesEnabled: boolean;
+            dependencyLinkTypes: string[];
+            resolvedStatuses: string[];
+            /** Format: int32 */
+            maxFailures: number;
+            pausedReason: string;
+            epics: string[];
+            currentEpic: string;
+            handoverStatuses: string[];
+            targetProject: string;
             /** Format: date-time */
             lastPolledAt: string;
             lastError: string;
@@ -948,8 +1322,46 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
+        CapacityRequest: {
+            /** Format: int32 */
+            desired: number;
+        };
+        FleetView: {
+            name: string;
+            provider: string;
+            elastic: boolean;
+            autoscale: boolean;
+            /** Format: int32 */
+            min: number;
+            /** Format: int32 */
+            max: number;
+            /** Format: int32 */
+            desired: number;
+            /** Format: int32 */
+            retiring: number;
+            /** Format: int32 */
+            runsPerInstance: number;
+            instances: components["schemas"]["InstanceView"][];
+            error: string;
+        };
+        InstanceView: {
+            id: string;
+            /** Format: uuid */
+            workerId: string;
+            workerName: string;
+            state: string;
+            retiring: boolean;
+            /** Format: int32 */
+            busy: number;
+            /** Format: int32 */
+            slots: number;
+            /** Format: date-time */
+            lastHeartbeatAt: string;
+        };
         TokenRequest: {
             token: string;
+            /** Format: date-time */
+            expiresAt: string;
         };
         ClaudeCredentialStatus: {
             configured: boolean;
@@ -958,6 +1370,41 @@ export interface components {
             updatedBy: string;
             /** Format: date-time */
             updatedAt: string;
+            /** @enum {string} */
+            mode: "SUBSCRIPTION" | "PAY_PER_USE";
+            /** Format: date-time */
+            subscriptionResumeAt: string;
+            /** Format: date-time */
+            exhaustedUntil: string;
+            credentials: {
+                [key: string]: components["schemas"]["Credential"];
+            };
+            quota: components["schemas"]["Probe"];
+        };
+        Credential: {
+            kind: string;
+            hint: string;
+            /** Format: date-time */
+            expiresAt: string;
+            updatedBy: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        Probe: {
+            /** Format: date-time */
+            at: string;
+            /** Format: int32 */
+            httpStatus: number;
+            status: string;
+            windows: components["schemas"]["Window"][];
+            error: string;
+        };
+        Window: {
+            name: string;
+            usedPercent: number;
+            /** Format: date-time */
+            resetsAt: string;
+            status: string;
         };
         BudgetsRequest: {
             dailyUsd: number;
@@ -1123,9 +1570,15 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
             createdBy: string;
+            fleet: string;
+            instanceId: string;
+            retiring: boolean;
+            /** Format: date-time */
+            terminatedAt: string;
         };
         CreateRequest: {
-            repository: string;
+            repository?: string;
+            project?: string;
             title: string;
             description: string;
             workflow?: string;
@@ -1140,7 +1593,7 @@ export interface components {
             /** Format: int32 */
             workflowVersion: number;
             /** @enum {string} */
-            status: "RUNNING" | "WAITING_FOR_HUMAN" | "PAUSED" | "DONE" | "BLOCKED" | "FAILED" | "CANCELLED" | "MERGED" | "CLOSED";
+            status: "RUNNING" | "WAITING_FOR_HUMAN" | "PAUSED" | "DONE" | "BLOCKED" | "FAILED" | "CANCELLED" | "MERGED" | "CLOSED" | "HUMAN_TAKEOVER";
             currentStep: string;
             /** Format: int32 */
             currentVisit: number;
@@ -1149,26 +1602,24 @@ export interface components {
             facts: {
                 [key: string]: unknown;
             };
+            /** Format: uuid */
+            retryOf: string;
+            project: string;
             createdBy: string;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
         };
+        ScopeRequest: {
+            repositories: string[];
+        };
         ReworkRequest: {
             instructions: string;
             step: string;
         };
-        DecisionRequest: {
-            /** @enum {string} */
-            decision: "PENDING" | "APPROVED" | "REJECTED";
-            comment: string;
-        };
-        ImportRequest: {
-            ticket: string;
-            repository?: string;
-            workflow?: string;
-            reimport?: boolean;
+        RetryRequest: {
+            context: string;
         };
         ImportedView: {
             ticket: string;
@@ -1181,8 +1632,68 @@ export interface components {
             /** Format: date-time */
             importedAt: string;
         };
+        BudgetRequest: {
+            usd: number;
+        };
+        Raised: {
+            usd: number;
+            by: string;
+            /** Format: date-time */
+            at: string;
+        };
+        DecisionRequest: {
+            /** @enum {string} */
+            decision: "PENDING" | "APPROVED" | "REJECTED" | "REVISION";
+            comment: string;
+        };
+        ImportRequest: {
+            ticket: string;
+            repository?: string;
+            project?: string;
+            workflow?: string;
+            reimport?: boolean;
+        };
+        SourceRequest: {
+            name: string;
+            url: string;
+            repository: string;
+            branch: string;
+        };
+        Skill: {
+            name: string;
+            description: string;
+            path: string;
+        };
+        Source: {
+            name: string;
+            url: string;
+            repository: string;
+            branch: string;
+            commit: string;
+            skills: components["schemas"]["Skill"][];
+            error: string;
+            /** Format: date-time */
+            readAt: string;
+            createdBy: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
         RestoreRequest: {
             reason: string;
+        };
+        Issued: {
+            token: components["schemas"]["Token"];
+            jwt: string;
+        };
+        Token: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            write: boolean;
+            active: boolean;
+            createdBy: string;
+            /** Format: date-time */
+            createdAt: string;
         };
         Pass: {
             /** Format: int32 */
@@ -1211,6 +1722,12 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             finishedAt: string;
+        };
+        BillingRequest: {
+            /** @enum {string} */
+            mode: "SUBSCRIPTION" | "PAY_PER_USE";
+            /** Format: date-time */
+            subscriptionResumeAt?: string;
         };
         RoleView: {
             name: string;
@@ -1244,8 +1761,11 @@ export interface components {
         Detail: {
             workOrder: components["schemas"]["WorkOrderView"];
             costUsd: number;
+            budgetUsd: number;
+            budgetRaised: boolean;
             runs: components["schemas"]["RunView"][];
             approvals: components["schemas"]["ApprovalView"][];
+            repositories: components["schemas"]["ScopeView"][];
         };
         RunView: {
             /** Format: uuid */
@@ -1269,6 +1789,16 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             finishedAt: string;
+        };
+        ScopeView: {
+            repository: string;
+            tags: string[];
+            /** Format: int64 */
+            prNumber: number;
+            prUrl: string;
+            checksPassed: boolean;
+            /** Format: date-time */
+            mergedAt: string;
         };
         Event: {
             /** Format: int64 */
@@ -1342,7 +1872,9 @@ export type $defs = Record<string, never>;
 export interface operations {
     bundle: {
         parameters: {
-            query?: never;
+            query?: {
+                repository?: string;
+            };
             header?: never;
             path: {
                 runId: string;
@@ -1364,7 +1896,9 @@ export interface operations {
     };
     upload: {
         parameters: {
-            query?: never;
+            query?: {
+                repository?: string;
+            };
             header?: never;
             path: {
                 runId: string;
@@ -1390,6 +1924,7 @@ export interface operations {
         parameters: {
             query?: {
                 repository?: string;
+                project?: string;
             };
             header?: never;
             path?: never;
@@ -1412,6 +1947,7 @@ export interface operations {
         parameters: {
             query?: {
                 repository?: string;
+                project?: string;
             };
             header?: never;
             path?: never;
@@ -1507,6 +2043,52 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProjectView"];
+                };
+            };
+        };
+    };
+    delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    update_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
                 id: string;
             };
             cookie?: never;
@@ -1524,6 +2106,32 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["RuleView"];
+                };
+            };
+        };
+    };
+    capacity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fleet: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CapacityRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FleetView"];
                 };
             };
         };
@@ -1574,15 +2182,17 @@ export interface operations {
     };
     clear: {
         parameters: {
-            query?: never;
+            query?: {
+                kind?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description No Content */
-            204: {
+            /** @description OK */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1686,6 +2296,48 @@ export interface operations {
             };
         };
     };
+    stream: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": string;
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, unknown>;
+                };
+            };
+        };
+    };
     heartbeat: {
         parameters: {
             query?: never;
@@ -1762,7 +2414,9 @@ export interface operations {
     };
     credential: {
         parameters: {
-            query?: never;
+            query?: {
+                repository?: string;
+            };
             header?: never;
             path: {
                 runId: string;
@@ -2008,6 +2662,30 @@ export interface operations {
             };
         };
     };
+    retire: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
     drain: {
         parameters: {
             query?: never;
@@ -2074,6 +2752,50 @@ export interface operations {
             };
         };
     };
+    takeOver: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    scope: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScopeRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     rework: {
         parameters: {
             query?: never;
@@ -2088,6 +2810,94 @@ export interface operations {
                 "application/json": components["schemas"]["ReworkRequest"];
             };
         };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    retry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RetryRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["WorkOrderView"];
+                };
+            };
+        };
+    };
+    resume: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    reimport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ImportedView"];
+                };
+            };
+        };
+    };
+    pause: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description No Content */
             204: {
@@ -2115,6 +2925,32 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    budget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BudgetRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Raised"];
+                };
             };
         };
     };
@@ -2167,6 +3003,72 @@ export interface operations {
             };
         };
     };
+    all_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Source"][];
+                };
+            };
+        };
+    };
+    create_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SourceRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Source"];
+                };
+            };
+        };
+    };
+    refresh: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Source"];
+                };
+            };
+        };
+    };
     restore: {
         parameters: {
             query?: never;
@@ -2193,6 +3095,94 @@ export interface operations {
             };
         };
     };
+    all_4: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProjectView"][];
+                };
+            };
+        };
+    };
+    create_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProjectView"];
+                };
+            };
+        };
+    };
+    all_5: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Token"][];
+                };
+            };
+        };
+    };
+    issue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TokenRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Issued"];
+                };
+            };
+        };
+    };
     rules: {
         parameters: {
             query?: never;
@@ -2213,7 +3203,7 @@ export interface operations {
             };
         };
     };
-    create_1: {
+    create_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -2259,7 +3249,7 @@ export interface operations {
             };
         };
     };
-    resume: {
+    resume_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -2279,7 +3269,7 @@ export interface operations {
             };
         };
     };
-    pause: {
+    pause_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -2299,7 +3289,7 @@ export interface operations {
             };
         };
     };
-    all_3: {
+    all_6: {
         parameters: {
             query?: never;
             header?: never;
@@ -2363,7 +3353,51 @@ export interface operations {
             };
         };
     };
-    all_4: {
+    probe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["Probe"];
+                };
+            };
+        };
+    };
+    billing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BillingRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ClaudeCredentialStatus"];
+                };
+            };
+        };
+    };
+    all_7: {
         parameters: {
             query?: never;
             header?: never;
@@ -2383,7 +3417,7 @@ export interface operations {
             };
         };
     };
-    create_2: {
+    create_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -2451,6 +3485,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["VersionView"];
+                };
+            };
+        };
+    };
+    skills: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": string;
                 };
             };
         };
@@ -2697,6 +3753,7 @@ export interface operations {
         parameters: {
             query?: {
                 repository?: string;
+                project?: string;
             };
             header?: never;
             path?: never;
@@ -2737,7 +3794,27 @@ export interface operations {
             };
         };
     };
-    all_5: {
+    all_8: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FleetView"][];
+                };
+            };
+        };
+    };
+    all_9: {
         parameters: {
             query?: never;
             header?: {
@@ -2781,7 +3858,7 @@ export interface operations {
             };
         };
     };
-    all_6: {
+    all_10: {
         parameters: {
             query?: never;
             header?: never;
@@ -2867,6 +3944,46 @@ export interface operations {
         };
     };
     revoke: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    revoke_1: {
         parameters: {
             query?: never;
             header?: never;
