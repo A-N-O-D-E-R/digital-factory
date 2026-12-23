@@ -37,17 +37,19 @@ class PrPolling {
     @Scheduled(fixedDelayString = "${factory.prwatch.poll-interval:5m}")
     void poll() {
         for (WorkOrder workOrder : workOrders.withOpenPullRequest()) {
-            try {
-                CodeRepository repository = repositories.get(workOrder.repository());
-                long number = ((Number) workOrder.facts().get("pr.number")).longValue();
-                for (PrActivity activity : forges.of(repository).activity(repository,
-                        new PullRequest(number, null, null, false))) {
-                    watch.receive(new PrEvent(activity.id(), repository.key(), number, activity.kind(),
-                            activity.author(), activity.bot(), activity.body(), activity.url(), activity.thread(),
-                            activity.commit()));
+            for (var pr : workOrders.pullRequestsOf(workOrder)) {
+                try {
+                    CodeRepository repository = repositories.get(pr.getKey());
+                    long number = pr.getValue();
+                    for (PrActivity activity : forges.of(repository).activity(repository,
+                            new PullRequest(number, null, null, false))) {
+                        watch.receive(new PrEvent(activity.id(), repository.key(), number, activity.kind(),
+                                activity.author(), activity.bot(), activity.body(), activity.url(), activity.thread(),
+                                activity.commit()));
+                    }
+                } catch (RuntimeException e) {
+                    log.warn("Cannot poll the PR {} of work order {}", pr, workOrder.id(), e);
                 }
-            } catch (RuntimeException e) {
-                log.warn("Cannot poll the PR of work order {}", workOrder.id(), e);
             }
         }
     }

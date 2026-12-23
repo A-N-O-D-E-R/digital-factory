@@ -62,8 +62,13 @@ final class Workspace implements AutoCloseable {
     // ponytail: full clones; shallow ones (setDepth) once big repositories make runs slow to start
     static Workspace clone(ControlPlane.GitCredential credential, String defaultBranch, String branch, byte[] bundle,
                            Path dir) {
-        Path tree = dir.resolve("tree");
-        Path gitDir = dir.resolve("git");
+        return clone(credential, defaultBranch, branch, bundle, dir.resolve("tree"), dir.resolve("git"),
+                dir.resolve("work.bundle"));
+    }
+
+    /** Into {@code tree} and {@code gitDir}: one of several repositories, side by side. */
+    static Workspace clone(ControlPlane.GitCredential credential, String defaultBranch, String branch, byte[] bundle,
+                           Path tree, Path gitDir, Path bundleFile) {
         try {
             Git git = Git.cloneRepository()
                     .setURI(credential.cloneUrl())
@@ -76,7 +81,7 @@ final class Workspace implements AutoCloseable {
             if (bundle == null) {
                 git.checkout().setCreateBranch(true).setName(branch).call();
             } else {
-                Path file = dir.resolve("work.bundle");
+                Path file = bundleFile;
                 Files.write(file, bundle);
                 git.fetch().setRemote(file.toString())
                         .setRefSpecs(new RefSpec("+refs/heads/" + branch + ":refs/heads/" + branch))
@@ -171,11 +176,29 @@ final class Workspace implements AutoCloseable {
         }
     }
 
+    /** Whether the work branch has commits of its own (something to push). */
+    boolean ahead() {
+        try {
+            return !git.getRepository().resolve("refs/heads/" + branch).equals(base());
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
     /** The unified diff of the work branch from the default branch. */
     String diff() {
+        return diff("");
+    }
+
+    /** The unified diff, its paths under {@code directory} (one of several repositories). */
+    String diff(String directory) {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         try (DiffFormatter formatter = new DiffFormatter(out)) {
             formatter.setRepository(git.getRepository());
+            if (!directory.isEmpty()) {
+                formatter.setOldPrefix("a/" + directory + "/");
+                formatter.setNewPrefix("b/" + directory + "/");
+            }
             formatter.format(baseTree(), headTree());
             return out.toString(StandardCharsets.UTF_8);
         } catch (IOException e) {

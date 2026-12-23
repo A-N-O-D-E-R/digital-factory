@@ -123,6 +123,7 @@
                 "push-branch",
                 "update-branch",
                 "select-workflow",
+                "resolve-scope",
                 "open-draft-pr",
                 "mark-pr-ready",
                 "request-review",
@@ -171,7 +172,8 @@
               "description": "What the human decides on.",
               "enum": [
                 "plan",
-                "final"
+                "final",
+                "scope"
               ]
             },
             "when": {
@@ -230,7 +232,8 @@
         "pr.mergeable",
         "branch.conflicted",
         "triage.changes",
-        "autonomy.allows"
+        "autonomy.allows",
+        "scope.resolved"
       ]
     },
     "condition": {

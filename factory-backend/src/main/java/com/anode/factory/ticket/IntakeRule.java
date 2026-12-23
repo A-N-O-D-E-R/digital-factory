@@ -31,8 +31,11 @@ public class IntakeRule {
     @Column(nullable = false)
     private String filter;
 
-    @Column(nullable = false)
+    /** Where the work goes: a repository, or a project ({@link #targetProject}). */
     private String repository;
+
+    @Column(name = "target_project")
+    private String targetProject;
 
     private String workflow;
 
@@ -141,6 +144,14 @@ public class IntakeRule {
     void stop(String reason) {
         this.enabled = false;
         this.pausedReason = reason;
+    }
+
+    void targetProject(String project) {
+        this.targetProject = project;
+    }
+
+    public String targetProject() {
+        return targetProject;
     }
 
     void currentEpic(String epic) {

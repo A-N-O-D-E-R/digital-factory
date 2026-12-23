@@ -56,16 +56,21 @@ class ReplyFeedbackAction implements FactoryAction {
         if (triage.isEmpty() || !(context.facts().get("pr.number") instanceof Number number)) {
             return Result.proceed(Map.of());
         }
-        String commit = latest(all, "push-branch").map(push -> push.get("commit").asString()).orElse(null);
-        CodeRepository repository = repositories.get(context.repository());
-        Forge forge = forges.of(repository);
-        PullRequest pullRequest = new PullRequest(number.longValue(), null, null, false);
+        Optional<JsonNode> push = latest(all, "push-branch");
         for (JsonNode item : triage.get().get("items")) {
             Optional<ForgeEvent> event = events.findById(item.get("id").asString())
                     .filter(e -> e.workOrderId().equals(context.workOrderId()) && e.repliedAt() == null);
             if (event.isEmpty()) {
                 continue; // a failed check, or answered already
             }
+            // on the PR it was written on (a work order on several repositories has several)
+            CodeRepository repository = repositories.get(event.get().repository() != null ? event.get().repository()
+                    : context.repository());
+            Forge forge = forges.of(repository);
+            PullRequest pullRequest = new PullRequest(event.get().prNumber() != null ? event.get().prNumber()
+                    : number.longValue(), null, null, false);
+            String commit = push.map(p -> p.path("commits").path(repository.key()).asString(p.get("commit").asString()))
+                    .orElse(null);
             String decision = item.get("decision").asString();
             String reply = decision.equals("CHANGE")
                     ? "Done" + (commit == null ? "." : " in " + commit + ".")

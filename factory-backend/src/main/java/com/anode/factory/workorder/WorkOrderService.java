@@ -39,6 +39,8 @@ public class WorkOrderService {
     private final WorkOrderExecution execution;
     private final RunQueue runs;
     private final Budgets budgets;
+    private final ScopedRepositories scoped;
+    private final com.anode.factory.project.Projects projects;
     private final Repositories repositories;
     private final Settings settings;
     private final JsonMapper json;
@@ -46,7 +48,8 @@ public class WorkOrderService {
     private final Clock clock;
 
     WorkOrderService(WorkOrderRepository workOrders, ApprovalRepository approvals, WorkflowCatalog catalog,
-                     WorkOrderExecution execution, RunQueue runs, Budgets budgets, Repositories repositories, Settings settings,
+                     WorkOrderExecution execution, RunQueue runs, Budgets budgets, ScopedRepositories scoped,
+                     com.anode.factory.project.Projects projects, Repositories repositories, Settings settings,
                      JsonMapper json, ApplicationEventPublisher events, Clock clock) {
         this.settings = settings;
         this.json = json;
@@ -56,6 +59,8 @@ public class WorkOrderService {
         this.execution = execution;
         this.runs = runs;
         this.budgets = budgets;
+        this.scoped = scoped;
+        this.projects = projects;
         this.repositories = repositories;
         this.events = events;
         this.clock = clock;
@@ -87,10 +92,33 @@ public class WorkOrderService {
         return create(repository, title, description, workflowName, author, evalRunId, judgeCommand, candidate, w -> {});
     }
 
+    /**
+     * A work order on a project: its scope (the repositories it works on) is resolved once classified, all of them in
+     * one context. Until then its repository is the project's first one.
+     */
+    @Transactional
+    public WorkOrder createOnProject(String project, String title, String description, String workflowName,
+                                     String author, Consumer<WorkOrder> beforeStart) {
+        var target = projects.get(project);
+        String placeholder = target.members().getFirst().repository();
+        return create(placeholder, title, description, workflowName, author, null, null, null, w -> {
+            w.onProject(target.key());
+            beforeStart.accept(w);
+        }, settings.frozenForProject(target.key()));
+    }
+
     private WorkOrder create(String repository, String title, String description, String workflowName, String author,
                              UUID evalRunId, String judgeCommand, JsonNode candidate, Consumer<WorkOrder> beforeStart) {
+        return create(repository, title, description, workflowName, author, evalRunId, judgeCommand, candidate,
+                beforeStart, null);
+    }
+
+    private WorkOrder create(String repository, String title, String description, String workflowName, String author,
+                             UUID evalRunId, String judgeCommand, JsonNode candidate, Consumer<WorkOrder> beforeStart,
+                             JsonNode projectSettings) {
         repositories.active(repository);
-        String frozen = json.writeValueAsString(settings.frozen(repository, candidate));
+        String frozen = json.writeValueAsString(projectSettings != null ? projectSettings
+                : settings.frozen(repository, candidate));
         String name = workflowName == null ? WorkflowCatalog.DEFAULT : workflowName;
         int version = catalog.latest(name)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, "No workflow " + name))
@@ -106,9 +134,79 @@ public class WorkOrderService {
         return workOrders.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
     }
 
-    /** The work order whose PR is {@code number} on {@code repository}. */
+    /** The work order whose PR is {@code number} on {@code repository} (its own, or one of its scope's). */
     public Optional<WorkOrder> findByPullRequest(String repository, long number) {
-        return workOrders.findByPullRequest(repository, Long.toString(number));
+        return workOrders.findByPullRequest(repository, Long.toString(number))
+                .or(() -> scoped.findFirstByRepositoryAndPrNumber(repository, number)
+                        .flatMap(row -> workOrders.findById(row.workOrderId())));
+    }
+
+    /** The repositories of a work order on several (with their PRs), in order; empty for one on a single repository. */
+    public List<ScopedRepository> scopeOf(UUID workOrderId) {
+        List<ScopedRepository> rows = scoped.findByWorkOrderIdOrderByPosition(workOrderId);
+        return rows.size() > 1 ? rows : List.of();
+    }
+
+    /** The PRs of a work order, as (repository, number): its own from the facts, or those of its scope. */
+    public List<Map.Entry<String, Long>> pullRequestsOf(WorkOrder workOrder) {
+        List<ScopedRepository> rows = scopeOf(workOrder.id());
+        if (rows.isEmpty()) {
+            return workOrder.facts().get("pr.number") instanceof Number n
+                    ? List.of(Map.entry(workOrder.repository(), n.longValue())) : List.of();
+        }
+        return rows.stream().filter(r -> r.prNumber() != null && r.mergedAt() == null)
+                .map(r -> Map.entry(r.repository(), r.prNumber())).toList();
+    }
+
+    /**
+     * A person chooses the repositories of a work order on a project, at its scope gate: the gate is approved with
+     * them, in the project's order.
+     */
+    @Transactional
+    public void chooseScope(UUID workOrderId, List<String> chosen, String by) {
+        WorkOrder workOrder = workOrders.lock(workOrderId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if (workOrder.project() == null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Not a work order on a project");
+        }
+        Approval gate = approvals.findByWorkOrderIdOrderByCreatedAt(workOrderId).stream()
+                .filter(a -> a.gate().equals("scope") && a.decision() == Approval.Decision.PENDING).findFirst()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "No scope to choose: no scope gate waits"));
+        var project = projects.get(workOrder.project());
+        var selected = project.members().stream().filter(m -> chosen != null && chosen.contains(m.repository())).toList();
+        if (selected.isEmpty() || selected.size() != chosen.stream().distinct().count()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose one or more repositories of project "
+                    + project.key());
+        }
+        ScopeAction.record(workOrder, selected, scoped, clock);
+        workOrder.learn(Map.of("scope.resolved", true, "scope.repositories",
+                selected.stream().map(com.anode.factory.project.Project.Member::repository).toList()), clock.instant());
+        gate.decide(Approval.Decision.APPROVED, by, "scope: " + String.join(", ",
+                selected.stream().map(com.anode.factory.project.Project.Member::repository).toList()), clock.instant());
+        events.publishEvent(new WorkOrderExecution.Resume(workOrderId));
+    }
+
+    /** The PR opened on one repository of the work order's scope. */
+    @Transactional
+    public void pullRequestOpened(UUID workOrderId, String repository, long number, String url) {
+        scoped.findById(new ScopedRepository.Key(workOrderId, repository)).orElseThrow().pullRequest(number, url);
+    }
+
+    /** The checks of one of the scope's PRs; whether all of them passed now. */
+    @Transactional
+    public boolean checksOf(UUID workOrderId, String repository, long number, boolean passed) {
+        List<ScopedRepository> rows = scoped.findByWorkOrderIdOrderByPosition(workOrderId);
+        rows.stream().filter(r -> r.repository().equals(repository) && Long.valueOf(number).equals(r.prNumber()))
+                .forEach(r -> r.checks(passed));
+        return rows.stream().filter(r -> r.prNumber() != null).allMatch(r -> Boolean.TRUE.equals(r.checksPassed()));
+    }
+
+    /** One of the scope's PRs was merged; whether all of them are now. */
+    @Transactional
+    public boolean mergedOne(UUID workOrderId, String repository, String commit) {
+        List<ScopedRepository> rows = scoped.findByWorkOrderIdOrderByPosition(workOrderId);
+        rows.stream().filter(r -> r.repository().equals(repository) && r.mergedAt() == null)
+                .forEach(r -> r.merged(commit, clock.instant()));
+        return rows.stream().filter(r -> r.prNumber() != null).allMatch(r -> r.mergedAt() != null);
     }
 
     /** Lets a waiting step of the work order look again (once the current transaction commits). */
@@ -167,6 +265,10 @@ public class WorkOrderService {
         if (approval.decision() != Approval.Decision.PENDING) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Already decided: " + approval.decision());
         }
+        if (approval.gate().equals("scope") && decision == Approval.Decision.APPROVED) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "A scope is approved by choosing its repositories"
+                    + " (POST /api/work-orders/" + workOrderId + "/scope)");
+        }
         approval.decide(decision, by, comment, clock.instant());
         events.publishEvent(new WorkOrderExecution.Resume(workOrderId));
     }
@@ -216,8 +318,11 @@ public class WorkOrderService {
         if (context != null && !context.isBlank()) {
             known.put("retry.context", context.strip() + "\n(by " + by + ")");
         }
-        WorkOrder retry = create(source.repository(), source.title(), source.description(), source.workflowName(), by,
-                w -> w.retrying(source.id(), known));
+        WorkOrder retry = source.project() != null && projects.find(source.project()).isPresent()
+                ? createOnProject(source.project(), source.title(), source.description(), source.workflowName(), by,
+                        w -> w.retrying(source.id(), known))
+                : create(source.repository(), source.title(), source.description(), source.workflowName(), by,
+                        w -> w.retrying(source.id(), known));
         events.publishEvent(new Retried(source.id(), retry.id()));
         return retry;
     }

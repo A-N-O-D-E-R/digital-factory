@@ -66,6 +66,9 @@ class PrWatch {
             return;
         }
         String ignoredBecause = ignoredBecause(event, repository.get());
+        if (ignoredBecause == null) {
+            ignoredBecause = waitingForTheOthers(event, workOrder.get(), repository.get());
+        }
         ForgeEvent saved = events.save(new ForgeEvent(event, workOrder.get().id(), ignoredBecause, clock.instant()));
         Matcher command = event.body() == null ? null : COMMAND.matcher(event.body().strip());
         if (ignoredBecause == null && !event.system() && command != null && command.lookingAt()) {
@@ -126,11 +129,35 @@ class PrWatch {
                 autonomy.reverted(reverted.group(1));
             }
         }
-        for (WorkOrder workOrder : workOrders.withOpenPullRequest(repository.get().key())) {
-            long number = ((Number) workOrder.facts().get("pr.number")).longValue();
-            receive(new PrEvent(deliveryId + "#" + number, repositoryPath, number, "branch_behind", null, false, null,
-                    null));
+        for (WorkOrder workOrder : workOrders.withOpenPullRequest()) {
+            for (var pr : workOrders.pullRequestsOf(workOrder)) {
+                if (pr.getKey().equals(repository.get().key())) {
+                    receive(new PrEvent(deliveryId + "#" + pr.getValue(), repositoryPath, pr.getValue(), "branch_behind",
+                            null, false, null, null));
+                }
+            }
         }
+    }
+
+    /**
+     * A work order on several repositories moves on when all its PRs did: one merged (or one's checks passed) is
+     * recorded, and steers nothing until the others are too.
+     */
+    private String waitingForTheOthers(PrEvent event, WorkOrder workOrder, CodeRepository repository) {
+        if (workOrders.scopeOf(workOrder.id()).isEmpty()) {
+            return null;
+        }
+        return switch (event.kind()) {
+            case "merged" -> workOrders.mergedOne(workOrder.id(), repository.key(), event.commit()) ? null
+                    : "the work order's other pull requests are not merged yet";
+            case "checks_passed" -> workOrders.checksOf(workOrder.id(), repository.key(), event.number(), true) ? null
+                    : "the checks of the work order's other pull requests have not passed yet";
+            case "checks_failed" -> {
+                workOrders.checksOf(workOrder.id(), repository.key(), event.number(), false);
+                yield null;
+            }
+            default -> null;
+        };
     }
 
     private String ignoredBecause(PrEvent event, CodeRepository repository) {

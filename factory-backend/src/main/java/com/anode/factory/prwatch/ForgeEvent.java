@@ -48,6 +48,12 @@ public class ForgeEvent {
     private String commit;
 
     /** When the factory answered it in its thread. */
+    /** The repository and PR it happened on (a work order on several repositories has several PRs). */
+    private String repository;
+
+    @Column(name = "pr_number")
+    private Long prNumber;
+
     @Column(name = "replied_at")
     private Instant repliedAt;
 
@@ -64,7 +70,17 @@ public class ForgeEvent {
         this.url = event.url();
         this.thread = event.thread();
         this.commit = event.commit();
+        this.repository = event.repository();
+        this.prNumber = event.number();
         this.receivedAt = now;
+    }
+
+    public String repository() {
+        return repository;
+    }
+
+    public Long prNumber() {
+        return prNumber;
     }
 
     void consume(Instant now) {

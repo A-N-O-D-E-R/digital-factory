@@ -18,7 +18,15 @@
     },
     "patch": { "type": "string", "maxLength": 1000000, "description": "The unified diff of the work branch (cut at 400 000 characters)." },
     "tests": { "$ref": "#/$defs/suite" },
-    "acceptance": { "$ref": "#/$defs/suite" }
+    "acceptance": { "$ref": "#/$defs/suite" },
+    "repositories": {
+      "type": "object",
+      "description": "Work on several repositories: each one's diff and test results, by repository key (the totals are above; the patch holds every repository, its paths under the repository's directory).",
+      "additionalProperties": {
+        "type": "object", "additionalProperties": false, "required": ["diff", "tests"],
+        "properties": { "diff": { "$ref": "#/properties/diff" }, "tests": { "$ref": "#/$defs/suite" } }
+      }
+    }
   },
   "$defs": {
     "suite": {

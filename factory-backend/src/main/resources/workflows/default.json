@@ -4,7 +4,19 @@
   "steps": [
     {
       "id": "classify", "kind": "agent", "roles": ["classifier"],
-      "next": [{ "to": "route" }]
+      "next": [{ "to": "scope" }]
+    },
+    {
+      "id": "scope", "kind": "factory", "action": "resolve-scope",
+      "next": [{ "to": "scope-gate" }]
+    },
+    {
+      "id": "scope-gate", "kind": "gate", "gate": "scope",
+      "when": { "fact": "scope.resolved", "equals": false },
+      "next": [
+        { "when": { "fact": "approval", "equals": "REJECTED" }, "to": "@cancelled" },
+        { "to": "route" }
+      ]
     },
     {
       "id": "route", "kind": "factory", "action": "select-workflow",

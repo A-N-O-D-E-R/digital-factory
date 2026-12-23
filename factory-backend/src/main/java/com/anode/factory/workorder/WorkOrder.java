@@ -90,6 +90,9 @@ public class WorkOrder {
     @Column(name = "judge_command")
     private String judgeCommand;
 
+    /** The project it is on, if any: its repositories are those its scope selects. */
+    private String project;
+
     /** The work order this one retries, if it is a retry. */
     @Column(name = "retry_of")
     private UUID retryOf;
@@ -131,6 +134,20 @@ public class WorkOrder {
     void retrying(UUID of, Map<String, Object> knownFacts) {
         this.retryOf = of;
         facts.putAll(knownFacts);
+    }
+
+    void onProject(String project) {
+        this.project = project;
+    }
+
+    /** The scope is resolved: {@code primary} is the first of its repositories (and the work order's own). */
+    void scoped(String primary, Instant now) {
+        this.repository = primary;
+        this.updatedAt = now;
+    }
+
+    public String project() {
+        return project;
     }
 
     public UUID retryOf() {

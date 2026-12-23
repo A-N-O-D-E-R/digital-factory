@@ -25,7 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 class IntakeController {
 
     /** {@code ticket}: a key ({@code github:acme/api#12}) or the ticket's web URL. */
-    record ImportRequest(@NotBlank @Size(max = 2000) String ticket, String repository, String workflow,
+    record ImportRequest(@NotBlank @Size(max = 2000) String ticket, String repository, String project, String workflow,
                          Boolean reimport) {}
 
     record ImportedView(String ticket, String url, UUID workOrderId, UUID ruleId, String reported,
@@ -36,17 +36,18 @@ class IntakeController {
         }
     }
 
+    /** {@code repository} or {@code targetProject}: where the work goes. */
     record RuleRequest(String name, @NotBlank String source, @Size(max = 255) String project,
-                       @Size(max = 2000) String filter, @NotBlank String repository, String workflow, Integer maxRead,
+                       @Size(max = 2000) String filter, String repository, String workflow, Integer maxRead,
                        Integer maxCreated, Boolean enabled, Boolean dependenciesEnabled,
                        @Size(max = 20) List<@Size(max = 100) String> dependencyLinkTypes,
                        @Size(max = 20) List<@Size(max = 100) String> resolvedStatuses, Integer maxFailures,
                        @Size(max = 50) List<@Size(max = 100) String> epics, String currentEpic,
-                       @Size(max = 20) List<@Size(max = 100) String> handoverStatuses) {
+                       @Size(max = 20) List<@Size(max = 100) String> handoverStatuses, String targetProject) {
         Intake.RuleSettings settings() {
             return new Intake.RuleSettings(source, project, filter, repository, workflow, maxRead, maxCreated, enabled,
                     dependenciesEnabled, dependencyLinkTypes, resolvedStatuses, maxFailures, epics, currentEpic,
-                    handoverStatuses);
+                    handoverStatuses, targetProject);
         }
     }
 
@@ -54,12 +55,12 @@ class IntakeController {
                     String workflow, int maxRead, int maxCreated, boolean enabled, boolean dependenciesEnabled,
                     List<String> dependencyLinkTypes, List<String> resolvedStatuses, Integer maxFailures,
                     String pausedReason, List<String> epics, String currentEpic, List<String> handoverStatuses,
-                    Instant lastPolledAt, String lastError, String createdBy, Instant createdAt) {
+                    String targetProject, Instant lastPolledAt, String lastError, String createdBy, Instant createdAt) {
         static RuleView of(IntakeRule r) {
             return new RuleView(r.id(), r.name(), r.source(), r.project(), r.filter(), r.repository(), r.workflow(),
                     r.maxRead(), r.maxCreated(), r.enabled(), r.dependenciesEnabled(), r.dependencyLinkTypes(),
                     r.resolvedStatuses(), r.maxFailures(), r.pausedReason(), r.epics(), r.currentEpic(),
-                    r.handoverStatuses(), r.lastPolledAt(), r.lastError(), r.createdBy(), r.createdAt());
+                    r.handoverStatuses(), r.targetProject(), r.lastPolledAt(), r.lastError(), r.createdBy(), r.createdAt());
         }
     }
 
@@ -73,8 +74,8 @@ class IntakeController {
     @PreAuthorize("hasAnyRole('ADMIN','DEVELOPER')")
     @ResponseStatus(HttpStatus.CREATED)
     ImportedView importTicket(@Valid @RequestBody ImportRequest request, Authentication user) {
-        return ImportedView.of(intake.importTicket(request.ticket(), request.repository(), request.workflow(),
-                Boolean.TRUE.equals(request.reimport()), user.getName()));
+        return ImportedView.of(intake.importTicket(request.ticket(), request.repository(), request.project(),
+                request.workflow(), Boolean.TRUE.equals(request.reimport()), user.getName()));
     }
 
     /** The work order's ticket, read again and imported as a new work order. */

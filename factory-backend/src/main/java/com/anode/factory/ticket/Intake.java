@@ -40,14 +40,18 @@ public class Intake {
     public record RuleSettings(String source, String project, String filter, String repository, String workflow,
                                Integer maxRead, Integer maxCreated, Boolean enabled, Boolean dependenciesEnabled,
                                List<String> dependencyLinkTypes, List<String> resolvedStatuses, Integer maxFailures,
-                               List<String> epics, String currentEpic, List<String> handoverStatuses) {
+                               List<String> epics, String currentEpic, List<String> handoverStatuses,
+                               String targetProject) {
 
         public RuleSettings(String source, String project, String filter, String repository, String workflow,
                             Integer maxRead, Integer maxCreated, Boolean enabled) {
             this(source, project, filter, repository, workflow, maxRead, maxCreated, enabled, null, null, null, null,
-                    null, null, null);
+                    null, null, null, null);
         }
     }
+
+    /** Where the work on a ticket goes: one repository, or a project (its scope chosen once classified). */
+    record Target(String repository, String project) {}
 
     private final TicketSources sources;
     private final IntakeRuleRepository rules;
@@ -55,6 +59,7 @@ public class Intake {
     private final WorkOrderService workOrders;
     private final Repositories repositories;
     private final WorkflowCatalog workflows;
+    private final com.anode.factory.project.Projects projects;
     private final TransactionTemplate transaction;
     private final org.springframework.context.ApplicationEventPublisher events;
     private final TicketProperties properties;
@@ -62,6 +67,7 @@ public class Intake {
 
     Intake(TicketSources sources, IntakeRuleRepository rules, ImportedTicketRepository imported,
            WorkOrderService workOrders, Repositories repositories, WorkflowCatalog workflows,
+           com.anode.factory.project.Projects projects,
            PlatformTransactionManager transactions, TicketProperties properties,
            org.springframework.context.ApplicationEventPublisher events, Clock clock) {
         this.events = events;
@@ -71,6 +77,7 @@ public class Intake {
         this.workOrders = workOrders;
         this.repositories = repositories;
         this.workflows = workflows;
+        this.projects = projects;
         this.transaction = new TransactionTemplate(transactions);
         this.properties = properties;
         this.clock = clock;
@@ -80,6 +87,13 @@ public class Intake {
     @Transactional
     public ImportedTicket importTicket(String reference, String repository, String workflow, boolean reimport,
                                        String by) {
+        return importTicket(reference, repository, null, workflow, reimport, by);
+    }
+
+    /** {@code project}: the work goes to a project rather than to {@code repository}. */
+    @Transactional
+    public ImportedTicket importTicket(String reference, String repository, String project, String workflow,
+                                       boolean reimport, String by) {
         TicketRef ref = sources.parse(reference);
         TicketSource source = sources.of(ref.source());
         Optional<ImportedTicket> existing = imported.lock(ref.key());
@@ -88,9 +102,12 @@ public class Intake {
                     ref.key() + " is already imported as work order " + existing.get().workOrderId());
         }
         // a reimport goes where the ticket went before: Jira and Notion tickets do not name a repository
-        Optional<String> before = existing.map(e -> workOrders.get(e.workOrderId()).repository());
-        String target = repository != null ? repository : before.or(() -> source.repositoryOf(ref)).orElseThrow(() ->
-                new ResponseStatusException(HttpStatus.BAD_REQUEST, "Which repository is " + ref.key() + " for?"));
+        Optional<Target> before = existing.map(e -> workOrders.get(e.workOrderId()))
+                .map(w -> new Target(w.repository(), w.project()));
+        Target target = project != null ? new Target(null, project)
+                : repository != null ? new Target(repository, null)
+                : before.or(() -> source.repositoryOf(ref).map(r -> new Target(r, null))).orElseThrow(() ->
+                        new ResponseStatusException(HttpStatus.BAD_REQUEST, "Which repository is " + ref.key() + " for?"));
         return create(source.read(ref), target, workflow, null, by, existing);
     }
 
@@ -100,7 +117,8 @@ public class Intake {
         ImportedTicket ticket = imported.findFirstByWorkOrderId(workOrderId).orElseThrow(() ->
                 new ResponseStatusException(HttpStatus.NOT_FOUND, "Work order " + workOrderId + " has no ticket"));
         WorkOrder workOrder = workOrders.get(workOrderId);
-        return importTicket(ticket.ticket(), workOrder.repository(), workOrder.workflowName(), true, by);
+        return importTicket(ticket.ticket(), workOrder.project() == null ? workOrder.repository() : null,
+                workOrder.project(), workOrder.workflowName(), true, by);
     }
 
     /** A retried work order's ticket follows the retry: progress is reported from it from now on. */
@@ -184,7 +202,8 @@ public class Intake {
                 break;
             }
             if (!imported.existsById(ticket.ref().key()) && unblocked(rule, ticket)) {
-                create(source.read(ticket.ref()), rule.repository(), rule.workflow(), rule.id(), "intake:" + rule.name(), Optional.empty());
+                create(source.read(ticket.ref()), new Target(rule.repository(), rule.targetProject()), rule.workflow(),
+                        rule.id(), "intake:" + rule.name(), Optional.empty());
                 created++;
             }
         }
@@ -316,7 +335,7 @@ public class Intake {
                 .ifPresent(rule -> rule.polled(clock.instant(), error == null ? e.getClass().getName() : error)));
     }
 
-    private ImportedTicket create(Ticket ticket, String repository, String workflow, UUID ruleId, String by,
+    private ImportedTicket create(Ticket ticket, Target target, String workflow, UUID ruleId, String by,
                                   Optional<ImportedTicket> existing) {
         String title = ticket.title().length() > 300 ? ticket.title().substring(0, 300) : ticket.title();
         String body = ticket.body().isBlank() ? "(no description)" : ticket.body();
@@ -325,7 +344,7 @@ public class Intake {
         }
         // recorded before the workflow starts: its first steps may act on the ticket (comment-ticket...)
         ImportedTicket[] recorded = new ImportedTicket[1];
-        workOrders.create(repository, title, body + "\n\nTicket: " + ticket.url(), workflow, by, workOrder -> {
+        java.util.function.Consumer<WorkOrder> record = workOrder -> {
             if (existing.isPresent()) {
                 existing.get().reimported(workOrder.id(), clock.instant());
                 recorded[0] = existing.get();
@@ -333,7 +352,13 @@ public class Intake {
                 recorded[0] = imported.saveAndFlush(new ImportedTicket(ticket.ref().key(), ticket.url(), workOrder.id(),
                         ruleId, clock.instant()));
             }
-        });
+        };
+        String description = body + "\n\nTicket: " + ticket.url();
+        if (target.project() != null) {
+            workOrders.createOnProject(target.project(), title, description, workflow, by, record);
+        } else {
+            workOrders.create(target.repository(), title, description, workflow, by, record);
+        }
         return recorded[0];
     }
 
@@ -342,7 +367,14 @@ public class Intake {
         if (s.project() == null || s.project().isBlank() || s.filter() == null || s.filter().isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A project and a filter are required");
         }
-        repositories.active(s.repository());
+        if ((s.repository() == null) == (s.targetProject() == null)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A repository or a target project");
+        }
+        if (s.repository() != null) {
+            repositories.active(s.repository());
+        } else {
+            projects.get(s.targetProject());
+        }
         if (s.workflow() != null && workflows.latest(s.workflow()).isEmpty()) {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, "No workflow " + s.workflow());
         }
@@ -352,6 +384,7 @@ public class Intake {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "maxRead is 1 to 100, maxCreated 1 to 20");
         }
         rule.update(s.source(), s.project(), s.filter(), s.repository(), s.workflow(), maxRead, maxCreated);
+        rule.targetProject(s.targetProject());
         rule.enable(s.enabled() == null || s.enabled(), clock.instant());
         if (s.maxFailures() != null && s.maxFailures() < 1) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "maxFailures is at least 1");

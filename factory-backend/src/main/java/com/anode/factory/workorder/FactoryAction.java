@@ -15,8 +15,23 @@ public interface FactoryAction {
     Result execute(Context context);
 
     /** What the action knows about the work order it acts on. */
+    /**
+     * {@code scope}: the repositories of a work order on several (in merge-order-agnostic project order), with their
+     * PRs; empty for a work order on one repository ({@code repository}, its PR in the facts).
+     */
     record Context(UUID workOrderId, String repository, String branch, String title, String stepId, int visit,
-                   Map<String, Object> facts, Map<String, Object> with) {}
+                   Map<String, Object> facts, Map<String, Object> with, java.util.List<ScopedRepository> scope) {
+
+        public Context(UUID workOrderId, String repository, String branch, String title, String stepId, int visit,
+                       Map<String, Object> facts, Map<String, Object> with) {
+            this(workOrderId, repository, branch, title, stepId, visit, facts, with, java.util.List.of());
+        }
+
+        /** Whether the work spans several repositories. */
+        public boolean multi() {
+            return scope.size() > 1;
+        }
+    }
 
     /** Proceed (with new facts), wait to be resumed, or fail the work order. */
     sealed interface Result {

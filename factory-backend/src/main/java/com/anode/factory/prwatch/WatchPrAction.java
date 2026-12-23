@@ -35,10 +35,11 @@ class WatchPrAction implements FactoryAction {
     }
 
     /** The failed checks with the end of their logs, or why they could not be had (the fix goes on). */
-    private Object failures(Context context) {
+    private Object failures(Context context, ForgeEvent event) {
         try {
-            CodeRepository repository = repositories.get(context.repository());
-            long number = ((Number) context.facts().get("pr.number")).longValue();
+            CodeRepository repository = repositories.get(event.repository() != null ? event.repository() : context.repository());
+            long number = event.prNumber() != null ? event.prNumber()
+                    : ((Number) context.facts().get("pr.number")).longValue();
             return forges.of(repository).failedChecks(repository, new PullRequest(number, null, null, false));
         } catch (RuntimeException e) {
             log.warn("Cannot read the failed checks of work order {}", context.workOrderId(), e);
@@ -57,7 +58,7 @@ class WatchPrAction implements FactoryAction {
                 case "checks_failed" -> {
                     facts.put("pr.checks.passed", false);
                     // what the fix iteration starts from; untrusted input like any CI output
-                    facts.put("pr.checks.failures", failures(context));
+                    facts.put("pr.checks.failures", failures(context, event));
                 }
                 case "changes_requested", "commented" -> {
                     // what feedback-triage works on; untrusted input whoever wrote it
@@ -67,6 +68,9 @@ class WatchPrAction implements FactoryAction {
                     feedback.put("author", event.author());
                     feedback.put("body", event.body());
                     feedback.put("url", event.url());
+                    if (event.repository() != null) {
+                        feedback.put("repository", event.repository()); // several repositories: the PR it is on
+                    }
                     facts.put("pr.feedback", feedback);
                 }
                 case "merged" -> {

@@ -53,6 +53,8 @@ class FactoryStep implements ContextualTask {
     static final String JUDGE = "judge";
 
     private final Budgets budgets;
+    private final ScopedRepositories scoped;
+    private final com.anode.factory.project.Projects projects;
     private final CurrentWorkOrder current;
     private final WorkflowCatalog catalog;
     private final RunQueue runs;
@@ -64,11 +66,14 @@ class FactoryStep implements ContextualTask {
     private final JsonMapper json;
     private final Clock clock;
 
-    FactoryStep(Budgets budgets, CurrentWorkOrder current, WorkflowCatalog catalog, RunQueue runs, Repositories repositories,
+    FactoryStep(Budgets budgets, ScopedRepositories scoped, com.anode.factory.project.Projects projects,
+                CurrentWorkOrder current, WorkflowCatalog catalog, RunQueue runs, Repositories repositories,
                 ApprovalRepository approvals, AutonomyPolicies autonomy, AgentRoles roles, List<FactoryAction> actions,
                 JsonMapper json, Clock clock) {
         this.roles = roles;
         this.budgets = budgets;
+        this.scoped = scoped;
+        this.projects = projects;
         this.current = current;
         this.catalog = catalog;
         this.runs = runs;
@@ -147,15 +152,16 @@ class FactoryStep implements ContextualTask {
             }
             List<Run> earlier = runs.runsOf(workOrder.id());
             CodeRepository repository = repositories.get(workOrder.repository());
+            RunInputs.Scope scope = scope(workOrder);
             for (int slot = 0; slot < tasks.size(); slot++) {
                 String task = tasks.get(slot);
                 JsonNode settings = roleSettings.get(task);
                 String input = kind == RunKind.AGENT
-                        ? RunInputs.agent(workOrder, repository, step.id(), task, settings, prompts.get(task),
+                        ? RunInputs.agent(workOrder, repository, scope, step.id(), task, settings, prompts.get(task),
                                 roles.writesCode(task), earlier, json)
                         : task.equals(JUDGE)
-                        ? RunInputs.judge(workOrder, repository, step.id(), earlier, json)
-                        : RunInputs.evidence(workOrder, repository, step.id(), task, earlier, json);
+                        ? RunInputs.judge(workOrder, repository, scope, step.id(), earlier, json)
+                        : RunInputs.evidence(workOrder, repository, scope, step.id(), task, earlier, json);
                 runs.enqueue(workOrder.id(), step.id(), workOrder.currentVisit(), slot, kind, task,
                         kind == RunKind.AGENT ? roles.outputSchema(task) : task, input,
                         settings == null ? null : settings.get("budgetUsd").decimalValue());
@@ -180,6 +186,17 @@ class FactoryStep implements ContextualTask {
         workOrder.learn(Facts.of(List.copyOf(latest.values()), step.join(), workOrder.facts(), highAboveFiles, json),
                 clock.instant());
         return StepResult.PROCEED;
+    }
+
+    /** The repositories the work spans (one, or the scope's), and the project's members while it is unresolved. */
+    private RunInputs.Scope scope(WorkOrder workOrder) {
+        List<ScopedRepository> rows = scoped.findByWorkOrderIdOrderByPosition(workOrder.id());
+        List<RunInputs.Member> members = rows.isEmpty()
+                ? List.of(new RunInputs.Member(repositories.get(workOrder.repository()), List.of()))
+                : rows.stream().map(r -> new RunInputs.Member(repositories.get(r.repository()), r.tags())).toList();
+        var project = projects.find(workOrder.project())
+                .map(p -> new RunInputs.ProjectInfo(p.key(), p.name(), p.members()));
+        return new RunInputs.Scope(members, project.orElse(null));
     }
 
     /** Waits for a human decision when the gate's condition holds; passes through otherwise. */
@@ -226,7 +243,8 @@ class FactoryStep implements ContextualTask {
             return StepResult.WAIT;
         }
         var context = new FactoryAction.Context(workOrder.id(), workOrder.repository(), workOrder.branch(), workOrder.title(), step.id(),
-                workOrder.currentVisit(), workOrder.facts(), step.with() == null ? Map.of() : step.with());
+                workOrder.currentVisit(), workOrder.facts(), step.with() == null ? Map.of() : step.with(),
+                scoped.findByWorkOrderIdOrderByPosition(workOrder.id()));
         return switch (action.execute(context)) {
             case FactoryAction.Result.Proceed proceed -> {
                 workOrder.learn(proceed.facts(), clock.instant());

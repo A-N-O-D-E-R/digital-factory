@@ -35,6 +35,15 @@ final class Facts {
                     boolean high = type.equals("SECURITY")
                             || (type.equals("DEPENDENCY") && "major".equals(out.path("dependencyBump").asString("major")));
                     facts.put("risk", high ? "HIGH" : out.get("risk").asString());
+                    if (out.has("scope")) { // a work order on a project: the repositories (keys or tags) it needs
+                        facts.put("scope", json.convertValue(out.get("scope"), List.class));
+                    }
+                }
+                case "push-branch" -> {
+                    if (out.has("commits")) { // several repositories: those pushed (those with changes)
+                        facts.put("push.repositories", new java.util.ArrayList<>(json.convertValue(out.get("commits"),
+                                Map.class).keySet()));
+                    }
                 }
                 case "analyst" -> {
                     facts.put("analysis.valid", out.get("valid").asBoolean());

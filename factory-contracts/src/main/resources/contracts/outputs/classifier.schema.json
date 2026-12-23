@@ -8,6 +8,10 @@
     "type": { "enum": ["BUG", "FEATURE", "REFACTOR", "DOCUMENTATION", "TEST", "DEPENDENCY", "SECURITY", "UNKNOWN"] },
     "risk": { "enum": ["LOW", "MEDIUM", "HIGH"] },
     "dependencyBump": { "enum": ["patch", "minor", "major"], "description": "DEPENDENCY only: the largest version bump requested." },
-    "summary": { "type": "string", "maxLength": 2000 }
+    "summary": { "type": "string", "maxLength": 2000 },
+    "scope": {
+      "type": "array", "maxItems": 50, "items": { "type": "string", "maxLength": 255 },
+      "description": "Work orders on a project only: the project repositories the work needs, by key or by tag (front, back, lib...). Empty: a person chooses."
+    }
   }
 }

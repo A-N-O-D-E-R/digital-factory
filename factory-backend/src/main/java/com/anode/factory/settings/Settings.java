@@ -36,6 +36,7 @@ public class Settings {
 
     static final String GLOBAL = "global";
     private static final String REPOSITORY = "repository:";
+    private static final String PROJECT = "project:";
 
     /** A layer, and the settings it gives once merged. */
     public record Layer(String scope, JsonNode document, JsonNode effective, String updatedBy, Instant updatedAt) {}
@@ -43,6 +44,7 @@ public class Settings {
     private final SettingsLayerRepository layers;
     private final SettingsChangeRepository changes;
     private final Repositories repositories;
+    private final com.anode.factory.project.Projects projects;
     private final AgentRoles roles;
     private final JsonMapper json;
     private final Clock clock;
@@ -50,7 +52,8 @@ public class Settings {
     private final Schema schema;
 
     Settings(SettingsLayerRepository layers, SettingsChangeRepository changes, Repositories repositories,
-             AgentRoles roles, JsonMapper json, Clock clock) {
+             com.anode.factory.project.Projects projects, AgentRoles roles, JsonMapper json, Clock clock) {
+        this.projects = projects;
         this.roles = roles;
         this.layers = layers;
         this.changes = changes;
@@ -78,9 +81,17 @@ public class Settings {
 
     /** The global layer when {@code repository} is null. */
     public Layer layer(String repository) {
-        String scope = scope(repository);
+        return layerOf(scope(repository));
+    }
+
+    /** A project's layer: over the global one, for the work orders on the project. */
+    public Layer projectLayer(String project) {
+        return layerOf(projectScope(project));
+    }
+
+    private Layer layerOf(String scope) {
         Optional<SettingsLayer> layer = layers.findById(scope);
-        return new Layer(scope, document(scope), merged(repository),
+        return new Layer(scope, document(scope), mergedScope(scope),
                 layer.map(SettingsLayer::updatedBy).orElse(null), layer.map(SettingsLayer::updatedAt).orElse(null));
     }
 
@@ -94,7 +105,17 @@ public class Settings {
 
     /** Frozen with {@code candidate} (a sparse overlay, as an eval tries it) merged over the effective settings. */
     public JsonNode frozen(String repository, JsonNode candidate) {
-        JsonNode effective = candidate == null ? merged(repository) : MergePatch.apply(merged(repository), candidate);
+        return freeze(scope(repository), candidate);
+    }
+
+    /** What a work order on {@code project} runs with: the project's layer over the global one. */
+    public JsonNode frozenForProject(String project) {
+        return freeze(projectScope(project), null);
+    }
+
+    private JsonNode freeze(String scope, JsonNode candidate) {
+        JsonNode merged = mergedScope(scope);
+        JsonNode effective = candidate == null ? merged : MergePatch.apply(merged, candidate);
         List<String> errors = errors(effective);
         if (!errors.isEmpty()) {
             throw new InvalidSettingsException(errors);
@@ -112,6 +133,15 @@ public class Settings {
     @Transactional
     public Layer update(String repository, JsonNode document, String reason, String by) {
         return replace(scope(repository), document, reason, by);
+    }
+
+    @Transactional
+    public Layer updateProject(String project, JsonNode document, String reason, String by) {
+        return replace(projectScope(project), document, reason, by);
+    }
+
+    public List<SettingsChange> projectChanges(String project) {
+        return changes.findByScopeOrderByChangedAtDesc(projectScope(project));
     }
 
     /** A candidate that did better in evaluation becomes part of the global layer; recorded as a change. */
@@ -143,15 +173,16 @@ public class Settings {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A reason is required");
         }
         JsonNode before = document(scope);
-        String repository = scope.startsWith(REPOSITORY) ? scope.substring(REPOSITORY.length()) : null;
         List<String> errors = new ArrayList<>();
-        if (repository == null) {
-            // every repository builds on the global layer: none of them may break
+        if (scope.equals(GLOBAL)) {
+            // every repository and project builds on the global layer: none of them may break
             JsonNode global = MergePatch.apply(defaults, document);
             errors.addAll(errors(global));
-            for (SettingsLayer layer : layers.findByScopeStartingWith(REPOSITORY)) {
-                errors(MergePatch.apply(global, json.readTree(layer.document())))
-                        .forEach(error -> errors.add(layer.scope() + " " + error));
+            for (String prefix : List.of(REPOSITORY, PROJECT)) {
+                for (SettingsLayer layer : layers.findByScopeStartingWith(prefix)) {
+                    errors(MergePatch.apply(global, json.readTree(layer.document())))
+                            .forEach(error -> errors.add(layer.scope() + " " + error));
+                }
             }
         } else {
             errors.addAll(errors(MergePatch.apply(MergePatch.apply(defaults, document(GLOBAL)), document)));
@@ -165,7 +196,7 @@ public class Settings {
         layers.save(layer);
         changes.save(new SettingsChange(scope, json.writeValueAsString(before), json.writeValueAsString(document),
                 reason, by, now));
-        return layer(repository);
+        return layerOf(scope);
     }
 
     private String scope(String repository) {
@@ -175,15 +206,21 @@ public class Settings {
         return REPOSITORY + repositories.get(repository).key();
     }
 
+    private String projectScope(String project) {
+        return PROJECT + projects.get(project).key();
+    }
+
+    /** The defaults, the global layer, then the scope's own layer (none for the global scope). */
+    private JsonNode mergedScope(String scope) {
+        JsonNode global = MergePatch.apply(defaults, document(GLOBAL));
+        return scope.equals(GLOBAL) ? global : MergePatch.apply(global, document(scope));
+    }
+
     private JsonNode document(String scope) {
         return layers.findById(scope).map(layer -> json.readTree(layer.document()))
                 .orElseGet(JsonNodeFactory.instance::objectNode);
     }
 
-    private JsonNode merged(String repository) {
-        JsonNode global = MergePatch.apply(defaults, document(GLOBAL));
-        return repository == null ? global : MergePatch.apply(global, document(scope(repository)));
-    }
 
     /** Schema violations, then roles naming a model or a prompt version that does not exist. */
     private List<String> errors(JsonNode effective) {

@@ -26,9 +26,18 @@ final class RunInputs {
      * {@code settings}: the role's model, turns, effort, timeout, budget and resources for this run;
      * {@code writesCode}: whether the worker keeps the role's changes (as the run's bundle).
      */
-    static String agent(WorkOrder workOrder, CodeRepository repository, String stepId, String role, JsonNode settings,
-                        PromptVersion prompt, boolean writesCode, List<Run> earlier, JsonMapper json) {
-        Map<String, Object> input = input(workOrder, repository, stepId, role, earlier, false, json);
+    /** One repository of the work, with its tags in the project. */
+    record Member(CodeRepository repository, List<String> tags) {}
+
+    /** The project a work order is on: what its classifier picks the scope from. */
+    record ProjectInfo(String key, String name, List<com.anode.factory.project.Project.Member> repositories) {}
+
+    /** The repositories the work spans (one or more, the first one the work order's own), and its project. */
+    record Scope(List<Member> members, ProjectInfo project) {}
+
+    static String agent(WorkOrder workOrder, CodeRepository repository, Scope scope, String stepId, String role,
+                        JsonNode settings, PromptVersion prompt, boolean writesCode, List<Run> earlier, JsonMapper json) {
+        Map<String, Object> input = input(workOrder, repository, scope, stepId, role, earlier, false, json);
         input.put("settings", settings);
         input.put("writesCode", writesCode);
         input.put("prompt", Map.of("version", prompt.version(), "text", prompt.text()));
@@ -36,20 +45,26 @@ final class RunInputs {
     }
 
     /** Evidence and push runs: no agent involved, they see every artifact. */
-    static String evidence(WorkOrder workOrder, CodeRepository repository, String stepId, String action,
+    static String evidence(WorkOrder workOrder, CodeRepository repository, Scope scope, String stepId, String action,
                            List<Run> earlier, JsonMapper json) {
-        return json.writeValueAsString(input(workOrder, repository, stepId, action, earlier, true, json));
+        return json.writeValueAsString(input(workOrder, repository, scope, stepId, action, earlier, true, json));
     }
 
     /** The judge of an eval work order: the evidence input plus the fixture's hidden tests. */
-    static String judge(WorkOrder workOrder, CodeRepository repository, String stepId, List<Run> earlier,
+    static String judge(WorkOrder workOrder, CodeRepository repository, Scope scope, String stepId, List<Run> earlier,
                         JsonMapper json) {
-        Map<String, Object> input = input(workOrder, repository, stepId, FactoryStep.JUDGE, earlier, true, json);
+        Map<String, Object> input = input(workOrder, repository, scope, stepId, FactoryStep.JUDGE, earlier, true, json);
         input.put("judge", Map.of("command", workOrder.judgeCommand()));
         return json.writeValueAsString(input);
     }
 
-    private static Map<String, Object> input(WorkOrder workOrder, CodeRepository repository, String stepId,
+    /** The repository's name, or its path with dashes when two of the scope share a name. */
+    static String directory(CodeRepository repository, Scope scope) {
+        long same = scope.members().stream().filter(m -> m.repository().name().equals(repository.name())).count();
+        return same > 1 ? repository.path().replace('/', '-') : repository.name();
+    }
+
+    private static Map<String, Object> input(WorkOrder workOrder, CodeRepository repository, Scope scope, String stepId,
                                              String task, List<Run> earlier, boolean evidence, JsonMapper json) {
         Map<String, Object> artifacts = new LinkedHashMap<>();
         for (Run run : earlier) { // in creation order: the latest output of a task wins
@@ -71,6 +86,19 @@ final class RunInputs {
                 "testCommand", repository.testCommand(),
                 "testReports", repository.testReports(),
                 "sandboxImage", repository.sandboxImage()));
+        // every repository of the work, each in /workspace/<directory> when there are several
+        input.put("repositories", scope.members().stream().map(m -> Map.of(
+                "key", m.repository().key(),
+                "directory", directory(m.repository(), scope),
+                "tags", m.tags(),
+                "defaultBranch", m.repository().defaultBranch(),
+                "testCommand", m.repository().testCommand(),
+                "testReports", m.repository().testReports(),
+                "sandboxImage", m.repository().sandboxImage())).toList());
+        if (scope.project() != null) {
+            input.put("project", Map.of("key", scope.project().key(), "name", scope.project().name(),
+                    "repositories", scope.project().repositories()));
+        }
         input.put("step", stepId);
         input.put("task", task);
         input.put("facts", workOrder.facts());

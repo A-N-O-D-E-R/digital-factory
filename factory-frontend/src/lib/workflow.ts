@@ -29,11 +29,11 @@ export function what(step: Step): string {
 
 export const TERMINALS = ["@done", "@blocked", "@failed", "@cancelled", "@merged", "@closed"] as const;
 export const ROLES = ["analyst", "classifier", "specifier", "implementer", "reviewer", "security-reviewer", "feedback-triage"];
-export const ACTIONS = ["run-tests", "secret-scan", "push-branch", "update-branch", "select-workflow", "open-draft-pr",
+export const ACTIONS = ["run-tests", "secret-scan", "push-branch", "update-branch", "select-workflow", "resolve-scope", "open-draft-pr",
   "mark-pr-ready", "request-review", "reply-feedback", "merge", "comment-ticket", "transition-ticket", "watch-pr"];
 export const FACTS = ["type", "risk", "analysis.valid", "analysis.reproduced", "diff.empty", "diff.files", "diff.unchanged",
   "tests.passed", "acceptance.passed", "secrets.found", "verdict", "approval", "pr.open", "pr.event", "pr.checks.passed",
-  "pr.mergeable", "branch.conflicted", "triage.changes", "autonomy.allows"];
+  "pr.mergeable", "branch.conflicted", "triage.changes", "autonomy.allows", "scope.resolved"];
 
 export const blank = (): WorkflowDefinition => ({ start: "implement", steps: [
   { id: "implement", kind: "agent", roles: ["implementer"], next: [{ to: "verify" }] },

@@ -32,8 +32,10 @@ import tools.jackson.databind.json.JsonMapper;
 @RequestMapping("/api")
 class WorkOrderController {
 
+    /** One of {@code repository} and {@code project}. */
     record CreateRequest(
-            @NotBlank @Size(max = 255) String repository,
+            @Size(max = 255) String repository,
+            @Size(max = 63) String project,
             @NotBlank @Size(max = 300) String title,
             @NotBlank @Size(max = 100_000) String description,
             String workflow) {}
@@ -41,12 +43,12 @@ class WorkOrderController {
     record WorkOrderView(UUID id, String repository, String title, String description, String workflow,
                          int workflowVersion, WorkOrderStatus status, String currentStep, int currentVisit,
                          String outcomeReason, String pauseReason, Map<String, Object> facts, UUID retryOf,
-                         String createdBy, Instant createdAt, Instant updatedAt) {
+                         String project, String createdBy, Instant createdAt, Instant updatedAt) {
         static WorkOrderView of(WorkOrder w, Optional<String> pauseReason) {
             return new WorkOrderView(w.id(), w.repository(), w.title(), w.description(), w.workflowName(),
                     w.workflowVersion(), pauseReason.isPresent() ? WorkOrderStatus.PAUSED : w.status(),
                     w.currentStep(), w.currentVisit(), w.outcomeReason(), pauseReason.orElse(null), w.facts(),
-                    w.retryOf(), w.createdBy(), w.createdAt(), w.updatedAt());
+                    w.retryOf(), w.project(), w.createdBy(), w.createdAt(), w.updatedAt());
         }
     }
 
@@ -69,8 +71,19 @@ class WorkOrderController {
     }
 
     /** {@code budgetUsd}: what it may spend (its raised budget or the factory's cap; null: no cap). */
+    /** One repository of the work, and its PR once opened. */
+    record ScopeView(String repository, List<String> tags, Long prNumber, String prUrl, Boolean checksPassed,
+                     Instant mergedAt) {
+        static ScopeView of(ScopedRepository r) {
+            return new ScopeView(r.repository(), r.tags(), r.prNumber(), r.prUrl(), r.checksPassed(), r.mergedAt());
+        }
+    }
+
+    /** {@code repositories}: those of a work order on several, empty otherwise. */
     record Detail(WorkOrderView workOrder, BigDecimal costUsd, BigDecimal budgetUsd, boolean budgetRaised,
-                  List<RunView> runs, List<ApprovalView> approvals) {}
+                  List<RunView> runs, List<ApprovalView> approvals, List<ScopeView> repositories) {}
+
+    record ScopeRequest(@jakarta.validation.constraints.NotEmpty List<String> repositories) {}
 
     record RetryRequest(@Size(max = 20_000) String context) {}
 
@@ -93,8 +106,14 @@ class WorkOrderController {
     @PostMapping("/work-orders")
     @PreAuthorize("hasAnyRole('ADMIN','DEVELOPER')")
     ResponseEntity<WorkOrderView> create(@Valid @RequestBody CreateRequest request, Authentication author) {
-        WorkOrder workOrder = service.create(request.repository(), request.title(), request.description(),
-                request.workflow(), author.getName());
+        if ((request.repository() == null) == (request.project() == null)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A repository or a project");
+        }
+        WorkOrder workOrder = request.project() != null
+                ? service.createOnProject(request.project(), request.title(), request.description(), request.workflow(),
+                        author.getName(), w -> {})
+                : service.create(request.repository(), request.title(), request.description(), request.workflow(),
+                        author.getName());
         return ResponseEntity.created(URI.create("/api/work-orders/" + workOrder.id()))
                 .body(view(service.get(workOrder.id())));
     }
@@ -113,7 +132,8 @@ class WorkOrderController {
         BigDecimal cost = workOrderRuns.stream().map(Run::costUsd).filter(Objects::nonNull)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         return new Detail(view(service.get(id)), cost, budgets.capOf(id), budgets.raised(id).isPresent(), workOrderRuns.stream().map(RunView::of).toList(),
-                service.approvalsOf(id).stream().map(ApprovalView::of).toList());
+                service.approvalsOf(id).stream().map(ApprovalView::of).toList(),
+                service.scopeOf(id).stream().map(ScopeView::of).toList());
     }
 
     record RunOutput(RunView run, JsonNode output, String logs) {}
@@ -165,6 +185,14 @@ class WorkOrderController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void takeOver(@PathVariable UUID id, Authentication user) {
         service.takeOver(id, user.getName());
+    }
+
+    /** The repositories of a work order on a project, chosen at its scope gate. */
+    @PostMapping("/work-orders/{id}/scope")
+    @PreAuthorize("hasAnyRole('ADMIN','DEVELOPER')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void scope(@PathVariable UUID id, @Valid @RequestBody ScopeRequest request, Authentication user) {
+        service.chooseScope(id, request.repositories(), user.getName());
     }
 
     @PostMapping("/work-orders/{id}/pause")

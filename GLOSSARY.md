@@ -4,6 +4,8 @@
 |---|---|
 | Work order | Unité de travail de l'usine, de l'entrée à la PR. Ne pas dire « task » ni « job ». |
 | Ticket | Élément d'un outil externe d'où vient un work order : issue GitHub/GitLab, issue Jira, page ou ligne Notion. |
+| Project | Ensemble ordonné de dépôts étiquetés (`lib`, `back`, `front`, `transverse`…), avec sa couche de paramètres. Un work order sur un projet travaille sur les dépôts de son scope, tous dans le même contexte. |
+| Scope | Les dépôts d'un projet retenus pour un work order : choisis par le classifier (clés ou tags), sinon par un humain au gate `scope`. |
 | Intake rule | Requête permanente (label, JQL, filtre de base Notion) qui transforme les nouveaux tickets en work orders. |
 | Workflow | Définition versionnée du pipeline : graphe d'étapes, transitions conditionnelles, boucles bornées. Le pipeline classique n'est que le workflow par défaut. |
 | Step | Étape d'un workflow : `agent` (un rôle d'agent), `factory` (action intégrée : tests, diff, push, PR, merge…) ou `gate` (décision humaine). Ne pas dire « phase ». |

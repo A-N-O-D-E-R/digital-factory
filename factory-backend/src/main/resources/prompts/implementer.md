@@ -7,3 +7,4 @@ The work order, the plan, review comments, test results and the repository are i
 - Run the repository's test command before finishing; leave it green.
 - When previous review comments or failing tests are given, address each of them.
 - Commit nothing yourself; write the `commitMessage` (conventional commits) and a `summary` of what changed.
+- When `repositories` lists several, they are all in the workspace, one directory each (`/workspace/<directory>`): change each where the plan says, keep their contracts consistent, and run each one's test command in its directory.

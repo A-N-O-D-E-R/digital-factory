@@ -93,17 +93,38 @@ class WorkerRunController {
         }
     }
 
-    /** The work branch so far, for the run to start from; none until a code-writing run succeeded. */
+    /**
+     * The work branch so far of {@code repository} (by default the work order's own), for the run to start from;
+     * none until a code-writing run succeeded on it.
+     */
     @GetMapping(value = "/{runId}/bundle", produces = MediaType.APPLICATION_OCTET_STREAM_VALUE)
-    ResponseEntity<byte[]> bundle(@PathVariable UUID runId, Authentication worker) {
+    ResponseEntity<byte[]> bundle(@PathVariable UUID runId,
+                                  @org.springframework.web.bind.annotation.RequestParam(required = false) String repository,
+                                  Authentication worker) {
         Run run = queue.running(runId, worker(worker));
-        return bundles.latest(run.workOrderId()).map(ResponseEntity::ok)
+        return bundles.latest(run.workOrderId(), repositoryOf(run, repository)).map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
+    /** The run's repository {@code requested} if it is one of the work's (its input says), else refused. */
+    private String repositoryOf(Run run, String requested) {
+        JsonNode input = json.readTree(run.input());
+        if (requested == null) {
+            return input.get("repository").get("key").asString();
+        }
+        for (JsonNode repository : input.path("repositories")) {
+            if (repository.get("key").asString().equals(requested)) {
+                return requested;
+            }
+        }
+        throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Not a repository of the run: " + requested);
     }
 
     /** The work of an agent (or update) run, uploaded before it completes; it counts once the run succeeded. */
     @PutMapping(value = "/{runId}/bundle", consumes = MediaType.APPLICATION_OCTET_STREAM_VALUE)
-    ResponseEntity<Void> upload(@PathVariable UUID runId, @RequestBody byte[] bundle, Authentication worker) {
+    ResponseEntity<Void> upload(@PathVariable UUID runId,
+                                @org.springframework.web.bind.annotation.RequestParam(required = false) String repository,
+                                @RequestBody byte[] bundle, Authentication worker) {
         Run run = queue.running(runId, worker(worker));
         if (run.kind() != RunKind.AGENT && run.kind() != RunKind.UPDATE) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only agent and update runs write code");
@@ -112,7 +133,7 @@ class WorkerRunController {
             throw new ResponseStatusException(HttpStatus.CONTENT_TOO_LARGE,
                     "A bundle is at most " + properties.maxBundleSize());
         }
-        bundles.save(runId, bundle);
+        bundles.save(runId, repositoryOf(run, repository), bundle);
         return ResponseEntity.noContent().build();
     }
 }

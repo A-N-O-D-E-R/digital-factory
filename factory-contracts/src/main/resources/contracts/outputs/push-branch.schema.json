@@ -7,6 +7,11 @@
   "required": ["branch", "commit"],
   "properties": {
     "branch": { "type": "string", "pattern": "^factory/" },
-    "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" }
+    "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+    "commits": {
+      "type": "object",
+      "description": "Work on several repositories: the commit pushed to each repository that changed, by repository key.",
+      "additionalProperties": { "type": "string", "pattern": "^[0-9a-f]{40}$" }
+    }
   }
 }

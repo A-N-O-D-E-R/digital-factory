@@ -33,10 +33,21 @@ class WorkerCredentialController {
         this.forges = forges;
     }
 
+    /** {@code repository}: one of the work order's (by default its own). */
     @PostMapping("/internal/runs/{runId}/credential")
-    GitCredential credential(@PathVariable UUID runId, Authentication worker) {
+    GitCredential credential(@PathVariable UUID runId,
+                             @org.springframework.web.bind.annotation.RequestParam(required = false) String repository,
+                             Authentication worker) {
         Run run = runs.running(runId, UUID.fromString(worker.getName()));
-        CodeRepository repository = repositories.get(workOrders.get(run.workOrderId()).repository());
-        return forges.of(repository).credential(repository, run.kind() == RunKind.PUSH ? Access.WRITE : Access.READ);
+        var workOrder = workOrders.get(run.workOrderId());
+        String key = repository == null ? workOrder.repository() : repository;
+        boolean ofTheWork = key.equals(workOrder.repository())
+                || workOrders.scopeOf(workOrder.id()).stream().anyMatch(r -> r.repository().equals(key));
+        if (!ofTheWork) {
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND,
+                    "Not a repository of the work order: " + key);
+        }
+        CodeRepository target = repositories.get(key);
+        return forges.of(target).credential(target, run.kind() == RunKind.PUSH ? Access.WRITE : Access.READ);
     }
 }

@@ -649,3 +649,79 @@ databaseChangeLog:
             tableName: notification_state
             columns:
               - column: { name: id, valueNumeric: 1 }
+  - changeSet:
+      id: 032-projects-multi-repository
+      author: digital-factory
+      comment: Projects (repositories tagged with their part), work orders on several repositories (one context), their PRs, bundles per repository
+      changes:
+        - createTable:
+            tableName: projects
+            columns:
+              - column: { name: key, type: varchar(63), constraints: { primaryKey: true } }
+              - column: { name: name, type: varchar(255), constraints: { nullable: false } }
+              - column: { name: description, type: text }
+              - column: { name: created_by, type: varchar(255), constraints: { nullable: false } }
+              - column: { name: created_at, type: timestamptz, constraints: { nullable: false } }
+        - createTable:
+            tableName: project_repositories
+            columns:
+              - column: { name: project, type: varchar(63), constraints: { nullable: false, foreignKeyName: fk_project_repositories_project, references: projects(key), deleteCascade: true } }
+              - column: { name: repository, type: varchar(255), constraints: { nullable: false, foreignKeyName: fk_project_repositories_repository, references: repositories(key) } }
+              - column: { name: position, type: int, constraints: { nullable: false } }
+              - column: { name: tags, type: jsonb, constraints: { nullable: false } }
+        - addPrimaryKey:
+            tableName: project_repositories
+            columnNames: project, repository
+        - addColumn:
+            tableName: work_orders
+            columns:
+              - column: { name: project, type: varchar(63) }
+        - createTable:
+            tableName: work_order_repositories
+            columns:
+              - column: { name: work_order_id, type: uuid, constraints: { nullable: false, foreignKeyName: fk_work_order_repositories_work_order, references: work_orders(id) } }
+              - column: { name: repository, type: varchar(255), constraints: { nullable: false, foreignKeyName: fk_work_order_repositories_repository, references: repositories(key) } }
+              - column: { name: position, type: int, constraints: { nullable: false } }
+              - column: { name: tags, type: jsonb, constraints: { nullable: false } }
+              - column: { name: pr_number, type: bigint }
+              - column: { name: pr_url, type: text }
+              - column: { name: checks_passed, type: boolean }
+              - column: { name: merged_at, type: timestamptz }
+              - column: { name: merge_commit, type: varchar(64) }
+        - addPrimaryKey:
+            tableName: work_order_repositories
+            columnNames: work_order_id, repository
+        - createIndex:
+            tableName: work_order_repositories
+            indexName: ix_work_order_repositories_pr
+            columns: [ { column: { name: repository } }, { column: { name: pr_number } } ]
+        - addColumn:
+            tableName: run_bundles
+            columns:
+              - column: { name: repository, type: varchar(255) }
+        - sql:
+            sql: >
+              update run_bundles b set repository = w.repository from runs r join work_orders w on w.id = r.work_order_id
+              where r.id = b.run_id
+        - addNotNullConstraint:
+            tableName: run_bundles
+            columnName: repository
+            columnDataType: varchar(255)
+        - dropPrimaryKey:
+            tableName: run_bundles
+        - addPrimaryKey:
+            tableName: run_bundles
+            columnNames: run_id, repository
+        - addColumn:
+            tableName: forge_events
+            columns:
+              - column: { name: repository, type: varchar(255) }
+              - column: { name: pr_number, type: bigint }
+        - addColumn:
+            tableName: intake_rules
+            columns:
+              - column: { name: target_project, type: varchar(63) }
+        - dropNotNullConstraint:
+            tableName: intake_rules
+            columnName: repository
+            columnDataType: varchar(255)

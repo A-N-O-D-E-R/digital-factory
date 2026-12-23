@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/** The global layer without {@code ?repository=}, the repository's layer with it. */
+/** The global layer without {@code ?repository=} nor {@code ?project=}, else the repository's or the project's. */
 @RestController
 @RequestMapping("/api/settings")
 class SettingsController {
@@ -40,8 +40,9 @@ class SettingsController {
 
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN','DEVELOPER','VIEWER')")
-    Settings.Layer layer(@RequestParam(required = false) String repository) {
-        return settings.layer(repository);
+    Settings.Layer layer(@RequestParam(required = false) String repository,
+                         @RequestParam(required = false) String project) {
+        return project != null ? settings.projectLayer(project) : settings.layer(repository);
     }
 
     @GetMapping("/defaults")
@@ -52,15 +53,18 @@ class SettingsController {
 
     @PutMapping
     @PreAuthorize("hasRole('ADMIN')")
-    Settings.Layer update(@RequestParam(required = false) String repository, @Valid @RequestBody UpdateRequest request,
+    Settings.Layer update(@RequestParam(required = false) String repository,
+                          @RequestParam(required = false) String project, @Valid @RequestBody UpdateRequest request,
                           Authentication admin) {
-        return settings.update(repository, request.document(), request.reason(), admin.getName());
+        return project != null ? settings.updateProject(project, request.document(), request.reason(), admin.getName())
+                : settings.update(repository, request.document(), request.reason(), admin.getName());
     }
 
     @GetMapping("/changes")
     @PreAuthorize("hasAnyRole('ADMIN','DEVELOPER','VIEWER')")
-    List<ChangeView> changes(@RequestParam(required = false) String repository) {
-        return settings.changes(repository).stream()
+    List<ChangeView> changes(@RequestParam(required = false) String repository,
+                             @RequestParam(required = false) String project) {
+        return (project != null ? settings.projectChanges(project) : settings.changes(repository)).stream()
                 .map(c -> new ChangeView(c.id(), c.scope(), json.readTree(c.before()), json.readTree(c.after()),
                         c.reason(), c.changedBy(), c.changedAt()))
                 .toList();
