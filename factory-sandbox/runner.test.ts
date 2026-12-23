@@ -2,7 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const query = vi.fn();
 vi.mock("@anthropic-ai/claude-agent-sdk", () => ({ query }));
-const { run } = await import("./runner.ts");
+const { run, options } = await import("./runner.ts");
+const { mkdtempSync, mkdirSync } = await import("node:fs");
+const { tmpdir } = await import("node:os");
 
 const schema = { $schema: "https://json-schema.org/draft/2020-12/schema", type: "object", required: ["summary"] };
 
@@ -78,5 +80,16 @@ describe("runner", () => {
 
     query.mockImplementation(async function* () { throw new Error("no API key"); });
     expect(await run(job("implementer", true), "/w")).toEqual({ error: "implementer failed: no API key", costUsd: null });
+  });
+
+  it("loads the role's skills as local plugins and lets the agent use them", () => {
+    const dir = mkdtempSync(`${tmpdir()}/plugins-`);
+    mkdirSync(`${dir}/team-skills/skills/review`, { recursive: true });
+    const withSkills = options(job("implementer", true), "/workspace", dir);
+    expect(withSkills.plugins).toEqual([{ type: "local", path: `${dir}/team-skills` }]);
+    expect(withSkills.allowedTools).toContain("Skill");
+    const without = options(job("implementer", true), "/workspace", `${dir}/none`);
+    expect(without.plugins).toEqual([]);
+    expect(without.allowedTools).not.toContain("Skill");
   });
 });

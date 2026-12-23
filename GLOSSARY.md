@@ -11,6 +11,8 @@
 | Step | Étape d'un workflow : `agent` (un rôle d'agent), `factory` (action intégrée : tests, diff, push, PR, merge…) ou `gate` (décision humaine). Ne pas dire « phase ». |
 | Condition | Prédicat d'un ensemble fermé (verdict, tests, risque, type, événement de PR…) qui choisit la transition suivante. Jamais de code libre. |
 | Agent role | Type d'agent (classifier, analyst, specifier, implementer, reviewer, feedback-triage ou rôle créé) : prompt, outils, modèle. |
+| Skill source / Skill | Dépôt git lu comme une marketplace de skills Claude (tout dossier avec un `SKILL.md`). Un rôle choisit ses skills (`roles.<rôle>.skills` : `<source>:<skill>`), remis à ses runs comme plugins locaux. |
+| MCP token | Jeton émis par un admin pour un client MCP (`/mcp`) : lecture de l'usine, et relance de work orders s'il est en écriture. Révocable. |
 | Prompt version | Texte d'instructions d'un rôle, numéroté et immuable. |
 | Gate | Step où le workflow attend un humain : validation du plan, approbation finale. |
 | PR watching | Suivi d'une PR ouverte par l'usine jusqu'à sa fusion ou sa fermeture, avec réaction aux événements de la forge. |

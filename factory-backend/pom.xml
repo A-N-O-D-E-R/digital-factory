@@ -115,6 +115,12 @@
             <artifactId>docker-java-transport-zerodep</artifactId>
         </dependency>
 
+        <!-- Skill sources are read with git -->
+        <dependency>
+            <groupId>org.eclipse.jgit</groupId>
+            <artifactId>org.eclipse.jgit</artifactId>
+        </dependency>
+
         <!-- Contracts -->
         <dependency>
             <groupId>com.networknt</groupId>

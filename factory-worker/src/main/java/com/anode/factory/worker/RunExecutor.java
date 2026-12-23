@@ -139,11 +139,13 @@ class RunExecutor {
             return Outcome.failed("No Claude token: an admin sets it in Admin > Claude", null);
         }
         env.put(credential.variable(), credential.value());
-        Sandbox.Exit exit = sandbox.run(new Sandbox.Spec(image(job), properties.agentCommand(), env, List.of(
+        List<Sandbox.Mount> mounts = new java.util.ArrayList<>(List.of(
                 new Sandbox.Mount(dir.resolve("tree"), "/workspace", true),
                 new Sandbox.Mount(dir.resolve("git"), "/git", false),
                 new Sandbox.Mount(jobDir, "/job", false),
-                new Sandbox.Mount(out, "/out", true)),
+                new Sandbox.Mount(out, "/out", true)));
+        plugins(job, dir).ifPresent(plugins -> mounts.add(new Sandbox.Mount(plugins, "/plugins", false)));
+        Sandbox.Exit exit = sandbox.run(new Sandbox.Spec(image(job), properties.agentCommand(), env, mounts,
                 settings.path("cpus").asDouble(2.0), settings.path("memoryMb").asInt(4096),
                 Duration.ofMinutes(settings.path("timeoutMinutes").asInt(30))), cancelled);
         logs.append(exit.logs()).append("\n");
@@ -304,11 +306,13 @@ class RunExecutor {
             return Outcome.failed("No Claude token: an admin sets it in Admin > Claude", null);
         }
         env.put(credential.variable(), credential.value());
-        Sandbox.Exit exit = sandbox.run(new Sandbox.Spec(image(job), properties.agentCommand(), env, List.of(
+        List<Sandbox.Mount> mounts = new java.util.ArrayList<>(List.of(
                 new Sandbox.Mount(workspace.tree(), "/workspace", true),
                 new Sandbox.Mount(workspace.gitDir(), "/repo.git", false),
                 new Sandbox.Mount(jobDir, "/job", false),
-                new Sandbox.Mount(out, "/out", true)),
+                new Sandbox.Mount(out, "/out", true)));
+        plugins(job, dir).ifPresent(plugins -> mounts.add(new Sandbox.Mount(plugins, "/plugins", false)));
+        Sandbox.Exit exit = sandbox.run(new Sandbox.Spec(image(job), properties.agentCommand(), env, mounts,
                 settings.path("cpus").asDouble(2.0), settings.path("memoryMb").asInt(4096),
                 Duration.ofMinutes(settings.path("timeoutMinutes").asInt(30))), cancelled);
         logs.append(exit.logs()).append("\n");
@@ -336,6 +340,33 @@ class RunExecutor {
             controlPlane.upload(job.runId(), workspace.bundle());
         }
         return new Outcome(output, null, cost, usage);
+    }
+
+    /**
+     * The skills of the run's role, unpacked in {@code plugins/} (one local plugin per source); none when it has
+     * none. A skill source that cannot be had never stops a run: the agent works without.
+     */
+    private java.util.Optional<Path> plugins(ControlPlane.Job job, Path dir) {
+        if (job.input().path("settings").path("skills").isEmpty()) {
+            return java.util.Optional.empty();
+        }
+        try {
+            byte[] zip = controlPlane.skills(job.runId()).getBody();
+            if (zip == null) {
+                return java.util.Optional.empty();
+            }
+            Path plugins = directory(dir.resolve("plugins"));
+            try (var in = new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(zip))) {
+                for (java.util.zip.ZipEntry entry; (entry = in.getNextEntry()) != null; ) {
+                    if (!entry.isDirectory()) {
+                        Files.write(inside(plugins, entry.getName()), in.readAllBytes());
+                    }
+                }
+            }
+            return java.util.Optional.of(plugins);
+        } catch (RuntimeException | IOException e) {
+            return java.util.Optional.empty();
+        }
     }
 
     /** The repository's tests, then the hidden acceptance tests if the specifier wrote some. */

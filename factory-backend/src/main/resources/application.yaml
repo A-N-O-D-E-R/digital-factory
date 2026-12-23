@@ -53,6 +53,8 @@ anode:
         ROLE_DEVELOPER: ${FACTORY_DEVELOPER_GROUPS:factory-developers}
         ROLE_VIEWER: ${FACTORY_VIEWER_GROUPS:factory-viewers}
         ROLE_WORKER: factory-workers
+        ROLE_MCP: factory-mcp
+        ROLE_MCP_WRITE: factory-mcp-write
 
 workflow:
   runtime:

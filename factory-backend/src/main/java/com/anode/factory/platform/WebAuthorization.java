@@ -21,6 +21,7 @@ class WebAuthorization {
     AuthorizationRules factoryAreas() {
         return rules -> rules
                 .requestMatchers("/internal/**").hasRole("WORKER")
+                .requestMatchers("/mcp").hasAnyRole("MCP", "ADMIN", "DEVELOPER", "VIEWER")
                 .requestMatchers("/api/**").hasAnyRole("ADMIN", "DEVELOPER", "VIEWER")
                 .requestMatchers(FrontendPages::isPage).permitAll();
     }

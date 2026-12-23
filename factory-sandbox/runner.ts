@@ -2,7 +2,7 @@
 // once with the Claude Agent SDK in /workspace, and leaves /out/result.json for the worker:
 // {output, costUsd} or {error, costUsd}. Git, bundles and the control plane are the worker's.
 import { query, type Options } from "@anthropic-ai/claude-agent-sdk";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 
 type Job = {
   task: string;
@@ -43,9 +43,18 @@ export function tools(job: Job): string[] {
   return job.input.writesCode ? [...READ, "Bash", "Write", "Edit"] : [...READ, "Bash"];
 }
 
-export function options(job: Job, workspace: string): Options {
-  const allowed = tools(job);
+/** The skills of the role, as local plugins the worker unpacked (one directory per skill source). */
+export function plugins(dir = "/plugins"): { type: "local"; path: string }[] {
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory())
+    .map((d) => ({ type: "local" as const, path: `${dir}/${d.name}` }));
+}
+
+export function options(job: Job, workspace: string, pluginDir = "/plugins"): Options {
+  const local = plugins(pluginDir);
+  const allowed = local.length > 0 ? [...tools(job), "Skill"] : tools(job);
   return {
+    plugins: local,
     cwd: workspace,
     settingSources: [], // nothing from the repository (CLAUDE.md, settings) configures the agent
     permissionMode: "dontAsk",

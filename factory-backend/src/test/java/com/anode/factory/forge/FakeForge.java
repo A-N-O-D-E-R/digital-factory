@@ -28,9 +28,16 @@ public class FakeForge implements Forge {
         return ForgeType.GITHUB;
     }
 
+    private final Map<String, String> cloneUrls = new ConcurrentHashMap<>();
+
+    /** Where {@code path} is cloned from from now on (a local repository). */
+    public void cloneUrl(String path, String url) {
+        cloneUrls.put(path, url);
+    }
+
     @Override
     public GitCredential credential(CodeRepository repository, Access access) {
-        return new GitCredential("https://github.test/" + repository.path() + ".git", "x-access-token",
+        return new GitCredential(cloneUrls.getOrDefault(repository.path(), "https://github.test/" + repository.path() + ".git"), "x-access-token",
                 access.name().toLowerCase(Locale.ROOT) + "-token", Instant.now().plusSeconds(3600));
     }
 

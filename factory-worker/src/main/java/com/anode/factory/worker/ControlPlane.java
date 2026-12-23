@@ -71,6 +71,10 @@ public interface ControlPlane {
     @PostExchange("/claude-credential")
     ResponseEntity<ClaudeCredential> claudeCredential();
 
+    /** The skills of the run's role as local plugins (a zip); no body when it has none. */
+    @GetExchange("/runs/{runId}/skills")
+    ResponseEntity<byte[]> skills(@PathVariable UUID runId);
+
     /** No body until a code-writing run of the work order succeeded. */
     @GetExchange("/runs/{runId}/bundle")
     ResponseEntity<byte[]> bundle(@PathVariable UUID runId);

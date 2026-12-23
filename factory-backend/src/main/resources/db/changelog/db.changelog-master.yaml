@@ -725,3 +725,31 @@ databaseChangeLog:
             tableName: intake_rules
             columnName: repository
             columnDataType: varchar(255)
+  - changeSet:
+      id: 033-skill-sources-mcp-tokens
+      author: digital-factory
+      comment: Git repositories read as skill marketplaces (their skills archived when read); tokens of MCP clients
+      changes:
+        - createTable:
+            tableName: skill_sources
+            columns:
+              - column: { name: name, type: varchar(64), constraints: { primaryKey: true } }
+              - column: { name: url, type: text }
+              - column: { name: repository, type: varchar(255) }
+              - column: { name: branch, type: varchar(100), constraints: { nullable: false } }
+              - column: { name: commit_sha, type: varchar(64) }
+              - column: { name: skills, type: jsonb, constraints: { nullable: false } }
+              - column: { name: archive, type: bytea }
+              - column: { name: error, type: text }
+              - column: { name: read_at, type: timestamptz }
+              - column: { name: created_by, type: varchar(255), constraints: { nullable: false } }
+              - column: { name: created_at, type: timestamptz, constraints: { nullable: false } }
+        - createTable:
+            tableName: mcp_tokens
+            columns:
+              - column: { name: id, type: uuid, constraints: { primaryKey: true } }
+              - column: { name: name, type: varchar(63), constraints: { nullable: false, unique: true } }
+              - column: { name: write, type: boolean, constraints: { nullable: false } }
+              - column: { name: active, type: boolean, constraints: { nullable: false } }
+              - column: { name: created_by, type: varchar(255), constraints: { nullable: false } }
+              - column: { name: created_at, type: timestamptz, constraints: { nullable: false } }
